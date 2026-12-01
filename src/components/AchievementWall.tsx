@@ -39,7 +39,7 @@ export function AchievementWall({ schedule, settings }: AchievementWallProps) {
           const count = progress[badge.id];
           const earnedLevels = badge.levels.filter((_, index) => earned[levelKey(badge.id, index + 1)]).length;
           const next = badge.levels[earnedLevels];
-          const firstEarnedAt = earned[levelKey(badge.id, 1)];
+          const topEarnedAt = earned[levelKey(badge.id, topLevel(badge))];
           const level = topLevel(badge);
           const content = (
             <>
@@ -82,10 +82,10 @@ export function AchievementWall({ schedule, settings }: AchievementWallProps) {
                     </span>
                   </span>
                 )}
-                {next === undefined && firstEarnedAt && (
+                {next === undefined && topEarnedAt && (
                   <span className="mt-0.5 text-[10px] font-black opacity-60">
                     {badge.levels.length > 1 ? "全部拿到了" : "拿到了"} ·{" "}
-                    {formatDateRange(toDateKey(new Date(firstEarnedAt)), toDateKey(new Date(firstEarnedAt)))}
+                    {formatDateRange(toDateKey(new Date(topEarnedAt)), toDateKey(new Date(topEarnedAt)))}
                   </span>
                 )}
               </span>

@@ -280,7 +280,7 @@ function App() {
           onPointerMove={handlePointerMove}
           onPointerUp={(event) => endDrag(event, true)}
           onPointerCancel={(event) => endDrag(event, false)}
-          className="liquid-glass pointer-events-auto relative flex touch-none flex-wrap justify-center gap-1 rounded-full p-1"
+          className="liquid-glass pointer-events-auto relative flex touch-none flex-wrap justify-center gap-1 rounded-full p-1 max-[359px]:flex-nowrap max-[359px]:gap-0"
         >
           <div
             ref={indicatorRef}
@@ -294,7 +294,7 @@ function App() {
               }}
               type="button"
               onClick={() => navigateTo(tab.view)}
-              className={`relative z-10 rounded-full px-4 py-2.5 text-sm font-black transition-colors duration-300 ${
+              className={`relative z-10 rounded-full px-4 py-2.5 text-sm font-black whitespace-nowrap transition-colors max-[359px]:px-2.5 duration-300 ${
                 view === tab.view
                   ? "text-ink dark:text-white"
                   : "text-ink/60 hover:text-ink dark:text-white/60 dark:hover:text-white"
