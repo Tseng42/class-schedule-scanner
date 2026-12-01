@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { SKY_HEIGHT, paintHalo, paintSky } from "../services/sky/brushwork";
 import type { SkyLook } from "../services/sky/sky";
 
 /** Percent across, px down, px wide. On the left they stay above the title, so they never sit behind the text. */
@@ -36,8 +38,34 @@ function layer(colors: string[]): string {
  */
 export function HomeSky({ look }: { look: SkyLook }) {
   const { isDay, progress } = look.sun;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const left = `${56 + progress * 34}%`;
   const top = 84 - Math.sin(progress * Math.PI) * 46;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const darkMode = window.matchMedia("(prefers-color-scheme: dark)");
+    const paint = () => {
+      const width = canvas.clientWidth;
+      if (width === 0) return;
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * scale);
+      canvas.height = SKY_HEIGHT * scale;
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      paintSky(context, width, look, darkMode.matches);
+      paintHalo(context, (width * (56 + progress * 34)) / 100, top, isDay, darkMode.matches);
+    };
+    paint();
+    const resize = new ResizeObserver(paint);
+    resize.observe(canvas);
+    darkMode.addEventListener("change", paint);
+    return () => {
+      resize.disconnect();
+      darkMode.removeEventListener("change", paint);
+    };
+  }, [look, progress, top, isDay]);
 
   return (
     <div
@@ -51,6 +79,7 @@ export function HomeSky({ look }: { look: SkyLook }) {
     >
       <div className="absolute inset-0 dark:hidden" style={{ background: layer(look.light) }} />
       <div className="absolute inset-0 hidden dark:block" style={{ background: layer(look.dark) }} />
+      <canvas ref={canvasRef} className="absolute inset-0 size-full" />
       {look.stars > 0 &&
         STARS.map(([x, y, size]) => (
           <span
