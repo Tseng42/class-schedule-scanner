@@ -532,6 +532,32 @@ button.rounded-full.active\:scale-95:not(:disabled):active {
   }
 }
 
+/* 收藏櫃: a medal box lined with navy velvet, whose nap is fine noise and whose folds are soft light. */
+.medal-case {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .45' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .62 0 0 0 0 .95 .5 0 0 0 -.17'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(120% 45% at 30% 0%, rgb(86 104 190 / 0.45), transparent 70%),
+    radial-gradient(90% 40% at 85% 60%, rgb(70 86 170 / 0.3), transparent 70%),
+    #161d49;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    inset 0 0 36px rgb(4 6 24 / 0.75);
+}
+.medal-tray {
+  border-bottom: 1px solid rgb(150 165 235 / 0.22);
+  box-shadow: 0 1px 0 rgb(3 5 20 / 0.7);
+}
+.medal-recess {
+  background: radial-gradient(circle at 50% 30%, rgb(5 7 26 / 0.92), rgb(13 18 52 / 0.85));
+  box-shadow:
+    inset 0 4px 7px rgb(0 0 0 / 0.75),
+    inset 0 -1px 2px rgb(140 155 230 / 0.2),
+    0 1px 0 rgb(160 175 240 / 0.28);
+}
+.medal-resting {
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.6));
+}
+
 /* 頒獎: 4 seconds per medal. AwardCeremony.tsx keeps the same times. Removing data-playing jumps to the end. */
 .award-rise,
 .award-spin {
