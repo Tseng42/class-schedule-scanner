@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTicker } from "../hooks/useTicker";
+import { FocusPlant } from "./FocusPlant";
 import { RollingNumber } from "./RollingNumber";
+import { runStage } from "../services/focus/garden";
 import {
   formatClock,
   formatFocusTime,
@@ -14,6 +16,8 @@ import {
 interface FocusTimerOverlayProps {
   run: FocusRun;
   courseName: string | null;
+  /** The course's timetable color, for its flower; null when no course is set. */
+  colorIndex: number | null;
   todayMinutes: number;
   onEnd: () => void;
   onNext: () => void;
@@ -27,7 +31,15 @@ const RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /** The full-screen 專注計時: a ring counting down the current focus round or break. */
-export function FocusTimerOverlay({ run, courseName, todayMinutes, onEnd, onNext, onMinimize }: FocusTimerOverlayProps) {
+export function FocusTimerOverlay({
+  run,
+  courseName,
+  colorIndex,
+  todayMinutes,
+  onEnd,
+  onNext,
+  onMinimize,
+}: FocusTimerOverlayProps) {
   const counting = run.phase !== "breakDone";
   const now = useTicker(counting);
   /** The phase the "end?" question was asked in, so it doesn't carry over into the next one. */
@@ -104,7 +116,7 @@ export function FocusTimerOverlay({ run, courseName, todayMinutes, onEnd, onNext
         </p>
         <p className="mt-1 max-w-full truncate text-base font-bold opacity-80">{courseName ?? "沒有指定課程"}</p>
 
-        <div className="relative mt-8" style={{ width: RING_SIZE, height: RING_SIZE, maxWidth: "75vw", maxHeight: "75vw" }}>
+        <div className="relative mt-5 aspect-square" style={{ width: `min(${RING_SIZE}px, 75vw, 38svh)` }}>
           <svg viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`} className="size-full -rotate-90" aria-hidden="true">
             <circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RADIUS} fill="none" strokeWidth={RING_STROKE} className={ringTrack} />
             <circle
@@ -119,19 +131,26 @@ export function FocusTimerOverlay({ run, courseName, todayMinutes, onEnd, onNext
               className={`${ringFill} transition-[stroke-dashoffset] duration-1000 ease-linear motion-reduce:transition-none`}
             />
           </svg>
-          <div className="absolute inset-0 grid place-items-center">
-            {counting ? (
-              <p data-expand-share="clock" className="text-[clamp(3rem,16vw,4.5rem)] leading-none font-black tabular-nums">
-                <span className="sr-only">剩下 </span>
-                <RollingNumber value={formatClock(remaining)} direction="down" />
-              </p>
-            ) : (
-              <p className="text-3xl font-black">再來一輪?</p>
-            )}
+          {/* The break screens are course colors too, so a flower needs its own ground to show up. */}
+          <div
+            className={`absolute inset-[9%] grid place-items-center rounded-full ${run.phase === "focus" ? "" : "bg-cream"}`}
+          >
+            <FocusPlant stage={runStage(run, now)} colorIndex={colorIndex} className="size-[80%]" />
           </div>
         </div>
 
-        <p className="mt-8 text-sm font-bold opacity-80">
+        <div className="mt-4">
+          {counting ? (
+            <p data-expand-share="clock" className="text-5xl leading-none font-black tabular-nums">
+              <span className="sr-only">剩下 </span>
+              <RollingNumber value={formatClock(remaining)} direction="down" />
+            </p>
+          ) : (
+            <p className="text-3xl font-black">再來一輪?</p>
+          )}
+        </div>
+
+        <p className="mt-4 text-sm font-bold opacity-80">
           {run.phase === "focus"
             ? `專注 ${run.focusMinutes} 分鐘,結束後休息 ${isLongBreak(run) ? run.longBreakMinutes : run.breakMinutes} 分鐘`
             : todayMinutes > 0

@@ -13,6 +13,8 @@ import { UpcomingEvents } from "../components/UpcomingEvents";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { ExamPrepSheet } from "../components/ExamPrepSheet";
 import { FocusCard } from "../components/FocusCard";
+import { FocusGarden } from "../components/FocusGarden";
+import { courseColorIndex } from "../services/focus/garden";
 import { FocusSetupSheet } from "../components/FocusSetupSheet";
 import { FocusTimerOverlay } from "../components/FocusTimerOverlay";
 import { WeeklyTimetable } from "../components/WeeklyTimetable";
@@ -120,6 +122,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const [dismissedNudge, setDismissedNudge] = useState(readDismissedNudge);
   const [weeklyDismissed, setWeeklyDismissed] = useState(() => settings.weeklyReviewDismissed);
   const [focusSetupLengths, setFocusSetupLengths] = useState<FocusLengths | null>(null);
+  const [gardenOpen, setGardenOpen] = useState(false);
   const [focusScreenOpen, setFocusScreenOpen] = useState(false);
   const focus = useFocusTimer(setSchedule);
   const now = useNow((at) => nextScreenChange(schedule, settings, at));
@@ -337,6 +340,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
       courseName={focusCourseName}
       todayMinutes={todayFocusMinutes}
       onStart={() => setFocusSetupLengths(focusLengthsFrom(loadSettings()))}
+      onOpenGarden={() => setGardenOpen(true)}
       onOpen={openFocusScreen}
     />
   );
@@ -564,11 +568,15 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         <FocusTimerOverlay
           run={focus.run}
           courseName={focusCourseName}
+          colorIndex={courseColorIndex(schedule, focus.run.courseId)}
           todayMinutes={todayFocusMinutes}
           onEnd={focus.end}
           onNext={focus.next}
           onMinimize={minimizeFocusScreen}
         />
+      )}
+      {gardenOpen && (
+        <FocusGarden schedule={schedule} currentMonth={dateKey.slice(0, 7)} onClose={() => setGardenOpen(false)} />
       )}
       {openReview && <SemesterReviewStory review={openReview} onClose={closeReview} />}
       {newBadges && <AchievementToast keys={newBadges} onDone={dismissBadges} />}

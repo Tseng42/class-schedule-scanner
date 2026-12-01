@@ -7,12 +7,13 @@ interface FocusCardProps {
   courseName: string | null;
   todayMinutes: number;
   onStart: () => void;
+  onOpenGarden: () => void;
   /** `source` is the card, for the full-screen timer to grow out of. */
   onOpen: (source: HTMLElement) => void;
 }
 
 /** The home screen's way into 專注模式: a start button, or the running timer at a glance. */
-export function FocusCard({ run, courseName, todayMinutes, onStart, onOpen }: FocusCardProps) {
+export function FocusCard({ run, courseName, todayMinutes, onStart, onOpenGarden, onOpen }: FocusCardProps) {
   const now = useTicker(run !== null && run.phase !== "breakDone");
 
   if (!run) {
@@ -30,6 +31,13 @@ export function FocusCard({ run, courseName, todayMinutes, onStart, onOpen }: Fo
             )}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={onOpenGarden}
+          className="shrink-0 rounded-full border-2 border-ink/15 px-3.5 py-2 text-sm font-black transition-transform active:scale-95 dark:border-white/20"
+        >
+          花園
+        </button>
         <button
           type="button"
           data-focus-card

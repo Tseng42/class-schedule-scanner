@@ -438,3 +438,19 @@ button.rounded-full.active\:scale-95:not(:disabled):active {
     border-radius: 1.5rem;
   }
 }
+
+/* 專注小植物: each stage grows in once, then holds still so it doesn't pull the eye from studying. */
+.plant-grow {
+  transform-origin: 50px 90px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plant-grow {
+    animation: plant-grow 0.9s ease-out;
+  }
+}
+@keyframes plant-grow {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
