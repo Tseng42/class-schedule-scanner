@@ -49,6 +49,15 @@ export function metalOf(badge: BadgeDef, level: number): "bronze" | "silver" | "
   return (["bronze", "silver", "gold"] as const)[level - 1];
 }
 
+/** Lowest level first, so that a run of awards ends on the best one. */
+export function byLevel(a: string, b: string): number {
+  const rank = (key: string) => {
+    const parsed = parseLevelKey(key);
+    return parsed ? ["bronze", "silver", "gold"].indexOf(metalOf(parsed.badge, parsed.level)) : 0;
+  };
+  return rank(a) - rank(b);
+}
+
 /** Storage key for one level of a badge, e.g. "early:2" for 早八戰士 銀. */
 export function levelKey(id: BadgeId, level: number): string {
   return `${id}:${level}`;
@@ -181,6 +190,12 @@ export function reachedLevels(progress: Record<BadgeId, number>): string[] {
 export const TOTAL_LEVELS = BADGES.reduce((total, badge) => total + badge.levels.length, 0);
 
 /** "早八戰士 銀" or "全勤". */
+export function parseLevelKey(key: string): { badge: BadgeDef; level: number } | null {
+  const [id, level] = key.split(":");
+  const badge = BADGES.find((item) => item.id === id);
+  return badge?.levels[Number(level) - 1] === undefined ? null : { badge, level: Number(level) };
+}
+
 export function levelLabel(key: string): string {
   const [id, level] = key.split(":");
   const badge = BADGES.find((item) => item.id === id);

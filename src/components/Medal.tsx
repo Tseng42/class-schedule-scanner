@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { metalOf, type BadgeDef } from "../services/achievements/achievements";
 import { BADGE_ART } from "../services/achievements/badgeArt";
 import { RESTING_LIGHT, createMedalMap, drawMedal, type Light } from "../services/achievements/medal";
@@ -71,4 +71,24 @@ export function Medal({ badge, level, size, className = "", relightRef }: MedalP
     );
   }
   return <canvas ref={canvasRef} aria-hidden="true" className={className} />;
+}
+
+/** Px behind the face; close enough together that the edge looks solid side on. */
+const EDGE_DEPTHS = Array.from({ length: 12 }, (_, index) => index - 12);
+
+/** A medal with a thick edge, to go inside a tilting .badge-medal. */
+export function MedalDisc(props: Omit<MedalProps, "className">) {
+  return (
+    <>
+      {EDGE_DEPTHS.map((depth) => (
+        <span
+          key={depth}
+          className={`badge-medal-edge medal-edge-${metalOf(props.badge, props.level)}`}
+          style={{ "--depth": `${depth}px` } as CSSProperties}
+        />
+      ))}
+      <span className={`badge-medal-back medal-back-${metalOf(props.badge, props.level)}`} />
+      <Medal {...props} className="relative size-full" />
+    </>
+  );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { LargeTitle } from "../components/LargeTitle";
 import { collapseBack, expandFrom, expandSourceOf } from "../lib/expandTransition";
 import { loadSchedule, setAttendance, updateCourseEvent } from "../services/storage/scheduleRepository";
@@ -22,7 +22,8 @@ import { FocusTimerOverlay } from "../components/FocusTimerOverlay";
 import { WeeklyTimetable } from "../components/WeeklyTimetable";
 import { RollingNumber } from "../components/RollingNumber";
 import { burstConfetti } from "../lib/confetti";
-import { AchievementToast } from "../components/AchievementToast";
+import { AwardCeremony } from "../components/AwardCeremony";
+import { useAwardQueue } from "../hooks/useAwardQueue";
 import { badgeProgress, reachedLevels } from "../services/achievements/achievements";
 import { recordAchievements } from "../services/storage/scheduleRepository";
 import { formatDateRange } from "../lib/formatDate";
@@ -161,8 +162,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     () => buildWeeklyReview(schedule, settings, new Date(`${dateKey}T00:00:00`)),
     [schedule, settings, dateKey],
   );
-  const [newBadges, setNewBadges] = useState<string[] | null>(null);
-  const dismissBadges = useCallback(() => setNewBadges(null), []);
+  const { shown: awards, add: addAwards, take: takeAwards } = useAwardQueue(focus.run !== null);
   useEffect(() => {
     const fresh = reached.filter((key) => !schedule.achievements?.[key]);
     if (fresh.length === 0) return;
@@ -171,9 +171,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     } catch {
       return; // Storage full: try again next time instead of celebrating something not saved.
     }
-    setNewBadges(fresh);
-    burstConfetti();
-  }, [reached, schedule.achievements]);
+    addAwards(fresh);
+  }, [reached, schedule.achievements, addAwards]);
   const nearLimit = useMemo(
     () => listCoursesNearLimit(schedule, settings, new Date(`${dateKey}T12:00:00`)),
     [schedule, settings, dateKey],
@@ -588,7 +587,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         <FocusGarden schedule={schedule} currentMonth={dateKey.slice(0, 7)} onClose={() => setGardenOpen(false)} />
       )}
       {openReview && <SemesterReviewStory review={openReview} onClose={closeReview} />}
-      {newBadges && <AchievementToast keys={newBadges} onDone={dismissBadges} />}
+      {awards && <AwardCeremony keys={awards} onTaken={takeAwards} />}
     </main>
   );
 }
