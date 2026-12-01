@@ -1,15 +1,9 @@
 import { useMemo, useState } from "react";
 import { BadgeCard } from "./BadgeCard";
+import { BadgeArt, Medal } from "./Medal";
 import type { Schedule } from "../schema/schedule";
 import type { AppSettings } from "../schema/settings";
-import {
-  BADGES,
-  LEVEL_NAMES,
-  badgeProgress,
-  foilOf,
-  levelKey,
-  type BadgeDef,
-} from "../services/achievements/achievements";
+import { BADGES, LEVEL_NAMES, badgeProgress, levelKey, type BadgeDef } from "../services/achievements/achievements";
 import { toDateKey } from "../services/scheduling/dateKey";
 import { formatDateRange } from "../lib/formatDate";
 
@@ -43,14 +37,13 @@ export function AchievementWall({ schedule, settings }: AchievementWallProps) {
           const level = topLevel(badge);
           const content = (
             <>
-              <span
-                aria-hidden="true"
-                className={`grid size-11 shrink-0 place-items-center rounded-full text-2xl ${
-                  level > 0 ? `foil-${foilOf(badge, level)}` : "bg-ink/10 opacity-50 grayscale"
-                }`}
-              >
-                {badge.emoji}
-              </span>
+              {level > 0 ? (
+                <Medal badge={badge} level={level} size={44} className="size-11 shrink-0" />
+              ) : (
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink/10 text-ink opacity-50">
+                  <BadgeArt badge={badge} className="size-6" />
+                </span>
+              )}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-1.5 text-sm font-black">
                   {badge.name}

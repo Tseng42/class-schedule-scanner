@@ -1,6 +1,8 @@
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { LEVEL_NAMES, foilOf, type BadgeDef } from "../services/achievements/achievements";
+import { LEVEL_NAMES, metalOf, type BadgeDef } from "../services/achievements/achievements";
+import { RESTING_LIGHT, type Light } from "../services/achievements/medal";
+import { Medal } from "./Medal";
 import { toDateKey } from "../services/scheduling/dateKey";
 import { formatDateRange } from "../lib/formatDate";
 
@@ -12,11 +14,21 @@ interface BadgeCardProps {
   onClose: () => void;
 }
 
+const MEDAL_SIZE = 224;
+const EDGE_DEPTHS = [-12, -9, -6, -3];
 const MAX_TILT_DEGREES = 14;
+/** Share of the remaining distance the light covers each frame. */
+const LIGHT_EASE = 0.18;
 
-/** One earned badge as a foil card: sliding a finger (or the mouse) over it tilts it and moves the shine. */
+/** One earned badge as a medal: sliding a finger (or the mouse) over it tilts it and moves the light. */
 export function BadgeCard({ badge, level, earnedAt, onClose }: BadgeCardProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const relightRef = useRef<((light: Light) => void) | null>(null);
+  const lightRef = useRef<{ now: Light; goal: Light; frame: number }>({
+    now: RESTING_LIGHT,
+    goal: RESTING_LIGHT,
+    frame: 0,
+  });
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -38,24 +50,47 @@ export function BadgeCard({ badge, level, earnedAt, onClose }: BadgeCardProps) {
     };
   }, []);
 
+  const moveLight = (goal: Light) => {
+    const light = lightRef.current;
+    light.goal = goal;
+    if (light.frame) return;
+    const step = () => {
+      const dx = light.goal.x - light.now.x;
+      const dy = light.goal.y - light.now.y;
+      const arrived = Math.abs(dx) + Math.abs(dy) < 0.01;
+      light.now = arrived ? light.goal : { x: light.now.x + dx * LIGHT_EASE, y: light.now.y + dy * LIGHT_EASE };
+      relightRef.current?.(light.now);
+      light.frame = arrived ? 0 : requestAnimationFrame(step);
+    };
+    light.frame = requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    const light = lightRef.current;
+    return () => {
+      cancelAnimationFrame(light.frame);
+      light.frame = 0;
+    };
+  }, []);
+
   const follow = (event: PointerEvent<HTMLDivElement>) => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const panel = event.currentTarget;
-    // The frame doesn't tilt, so measuring it instead of the card keeps the shine steady.
     const box = panel.getBoundingClientRect();
-    const across = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-    const down = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+    const across = Math.min(1, Math.max(-1, ((event.clientX - box.left) / box.width) * 2 - 1));
+    const up = Math.min(1, Math.max(-1, 1 - ((event.clientY - box.top) / box.height) * 2));
     panel.dataset.held = "";
-    panel.style.setProperty("--foil-x", `${across * 100}%`);
-    panel.style.setProperty("--foil-y", `${down * 100}%`);
-    panel.style.setProperty("--tilt-x", `${(0.5 - down) * 2 * MAX_TILT_DEGREES}deg`);
-    panel.style.setProperty("--tilt-y", `${(across - 0.5) * 2 * MAX_TILT_DEGREES}deg`);
+    panel.style.setProperty("--tilt-x", `${up * MAX_TILT_DEGREES}deg`);
+    panel.style.setProperty("--tilt-y", `${across * MAX_TILT_DEGREES}deg`);
+    moveLight({ x: across, y: up });
   };
 
   const release = (event: PointerEvent<HTMLDivElement>) => {
     const panel = event.currentTarget;
     delete panel.dataset.held;
-    for (const name of ["--foil-x", "--foil-y", "--tilt-x", "--tilt-y"]) panel.style.removeProperty(name);
+    panel.style.removeProperty("--tilt-x");
+    panel.style.removeProperty("--tilt-y");
+    if (lightRef.current.now !== RESTING_LIGHT) moveLight(RESTING_LIGHT);
   };
 
   const earnedKey = toDateKey(new Date(earnedAt));
@@ -83,15 +118,29 @@ export function BadgeCard({ badge, level, earnedAt, onClose }: BadgeCardProps) {
         onPointerUp={release}
         onPointerCancel={release}
         onPointerLeave={release}
-        className="badge-card w-full max-w-72 touch-none outline-none select-none"
+        className="w-full max-w-72 touch-none outline-none select-none"
       >
-        <div className="badge-card-face overflow-hidden rounded-3xl border-2 border-ink bg-cream text-ink shadow-xl dark:border-white/30 dark:bg-ink dark:text-white">
+        <div className="overflow-hidden rounded-3xl border-2 border-ink bg-cream text-ink shadow-xl dark:border-white/30 dark:bg-ink dark:text-white">
           <div
-            className={`relative grid h-[min(15rem,40vh)] place-items-center foil-${foilOf(badge, level)}`}
+            className="badge-medal-stage grid h-[min(17rem,44vh)] place-items-center bg-[radial-gradient(circle_at_50%_40%,#2b2f3d,#0e0f15)]"
             aria-hidden="true"
           >
-            <span className="text-[min(6.5rem,24vh)] leading-none">{badge.emoji}</span>
-            <span className="badge-card-glare absolute inset-0" />
+            <div className="badge-medal aspect-square h-[82%]">
+              {EDGE_DEPTHS.map((depth) => (
+                <span
+                  key={depth}
+                  className={`badge-medal-edge medal-edge-${metalOf(badge, level)}`}
+                  style={{ "--depth": `${depth}px` } as CSSProperties}
+                />
+              ))}
+              <Medal
+                badge={badge}
+                level={level}
+                size={MEDAL_SIZE}
+                relightRef={relightRef}
+                className="relative size-full"
+              />
+            </div>
           </div>
           <div className="px-5 pt-4 pb-3">
             <p id="badge-card-title" className="flex flex-wrap items-center gap-2 text-xl font-black">
