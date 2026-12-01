@@ -17,8 +17,11 @@ interface BadgeCardProps {
 const MEDAL_SIZE = 224;
 const EDGE_DEPTHS = [-12, -9, -6, -3];
 const MAX_TILT_DEGREES = 14;
-/** Share of the remaining distance the light covers each frame. */
-const LIGHT_EASE = 0.18;
+/**
+ * How long the light takes to catch up, in ms. Slow enough that rubbing back and forth quickly doesn't
+ * make the whole medal flash (WCAG 2.3.1), and the same on 60 Hz and 120 Hz screens.
+ */
+const LIGHT_LAG = 400;
 
 /** One earned badge as a medal: sliding a finger (or the mouse) over it tilts it and moves the light. */
 export function BadgeCard({ badge, level, earnedAt, onClose }: BadgeCardProps) {
@@ -54,11 +57,14 @@ export function BadgeCard({ badge, level, earnedAt, onClose }: BadgeCardProps) {
     const light = lightRef.current;
     light.goal = goal;
     if (light.frame) return;
-    const step = () => {
+    let last = performance.now();
+    const step = (time: number) => {
+      const ease = 1 - Math.exp(-Math.max(0, time - last) / LIGHT_LAG);
+      last = time;
       const dx = light.goal.x - light.now.x;
       const dy = light.goal.y - light.now.y;
       const arrived = Math.abs(dx) + Math.abs(dy) < 0.01;
-      light.now = arrived ? light.goal : { x: light.now.x + dx * LIGHT_EASE, y: light.now.y + dy * LIGHT_EASE };
+      light.now = arrived ? light.goal : { x: light.now.x + dx * ease, y: light.now.y + dy * ease };
       relightRef.current?.(light.now);
       light.frame = arrived ? 0 : requestAnimationFrame(step);
     };

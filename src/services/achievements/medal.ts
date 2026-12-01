@@ -192,21 +192,24 @@ void main() {
   // The bow of the face and the light's direction both shift what the metal reflects.
   n = normalize(n + vec3(spot * 0.22 - light * 0.28, 0.0));
   vec3 reflected = reflect(vec3(0.0, 0.0, -1.0), n);
-  float room = mix(0.22, 0.95, smoothstep(0.3, 0.7, 0.5 + 0.5 * reflected.y));
-  room += 0.4 * smoothstep(0.05, 0.0, abs(reflected.y - 0.12 - 0.3 * reflected.x));
-  room += 0.25 * smoothstep(0.08, 0.0, abs(reflected.x + 0.45));
-  room = mix(room, 0.66 + 0.25 * n.y + 0.2 * n.x * light.x, rough * 0.85);
+  float room = mix(0.2, 1.05, smoothstep(0.3, 0.7, 0.5 + 0.5 * reflected.y));
+  room += 0.75 * smoothstep(0.07, 0.0, abs(reflected.y - 0.12 - 0.3 * reflected.x));
+  room += 0.45 * smoothstep(0.09, 0.0, abs(reflected.x + 0.45));
+  room = mix(room, 0.74 + 0.3 * n.y + 0.2 * n.x * light.x, rough * 0.75);
   vec3 halfway = normalize(normalize(vec3(light * 1.1, 1.0)) + vec3(0.0, 0.0, 1.0));
-  float spark = pow(max(dot(n, halfway), 0.0), mix(80.0, 10.0, rough)) * mix(0.9, 0.22, rough);
-  vec3 color = (mix(deep, bright, clamp(room, 0.0, 1.0)) + spark * bright) * texel.a;
+  float spark = pow(max(dot(n, halfway), 0.0), mix(80.0, 10.0, rough)) * mix(1.3, 0.4, rough);
+  vec3 color = (mix(deep, bright, clamp(room, 0.0, 1.0)) + max(room - 1.0, 0.0) * 0.5 + spark * mix(bright, vec3(1.0), 0.5)) * texel.a;
+  // Single grains of the frosting catch the light as it moves.
+  float grain = pow(max(dot(normalize(vec3(slope * 1.6, 1.0)), normalize(vec3(light * 0.6, 1.0))), 0.0), 60.0);
+  color += bright * grain * step(0.6, rough) * 0.35;
   float inside = smoothstep(1.0, 0.985, r);
   gl_FragColor = vec4(color * inside, inside);
 }`;
 
 const METALS: Record<MedalMetal, { bright: [number, number, number]; deep: [number, number, number] }> = {
-  bronze: { bright: [0.97, 0.69, 0.47], deep: [0.26, 0.11, 0.05] },
-  silver: { bright: [0.94, 0.96, 1], deep: [0.2, 0.23, 0.28] },
-  gold: { bright: [1, 0.86, 0.48], deep: [0.36, 0.2, 0.02] },
+  bronze: { bright: [1, 0.74, 0.52], deep: [0.26, 0.11, 0.05] },
+  silver: { bright: [0.97, 0.98, 1], deep: [0.2, 0.23, 0.28] },
+  gold: { bright: [1, 0.88, 0.46], deep: [0.4, 0.22, 0.02] },
 };
 
 interface Renderer {
