@@ -25,7 +25,10 @@ const SWIRLS = [
 const MOON_PAINT = ["#f4eccb", "#f4eccb", "#fbf6e0", "#f0dc9a", "#e3cf8c", "#d8c48c"];
 const MOON_RADIUS = 0.43;
 
-/** The lit part of the moon in short strokes that curl around its middle, in a square `size` px wide. */
+/** How strongly the unlit side shows: the glow the Earth throws on it, only just there. */
+const EARTHSHINE = 0.16;
+
+/** The moon, its lit part in short strokes that curl around its middle, in a square `size` px wide. */
 export function paintMoon(context: CanvasRenderingContext2D, size: number, lit: number, waxing: boolean): void {
   const random = seededRandom(11);
   const radius = size * MOON_RADIUS;
@@ -35,11 +38,16 @@ export function paintMoon(context: CanvasRenderingContext2D, size: number, lit: 
   // The lit side faces the sun, which is below the moon's right after sunset and below its left before sunrise.
   if (!waxing) context.scale(-1, 1);
   context.rotate(Math.PI / 9);
+  context.globalAlpha = EARTHSHINE;
+  context.fillStyle = MOON_PAINT[0];
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.fill();
+  context.globalAlpha = 1;
   context.beginPath();
   context.arc(0, 0, radius, -Math.PI / 2, Math.PI / 2);
   context.ellipse(0, 0, radius * Math.abs(1 - 2 * lit), radius, 0, Math.PI / 2, -Math.PI / 2, lit < 0.5);
   context.closePath();
-  context.fillStyle = MOON_PAINT[0];
   context.fill();
   context.clip();
   context.lineCap = "round";
