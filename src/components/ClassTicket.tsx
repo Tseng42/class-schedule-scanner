@@ -62,14 +62,14 @@ function Barcode({ text }: { text: string }) {
   );
 }
 
-/** Digits in the ticket's typeface; Chinese stays upright, as slanting it would only distort it. */
+/** Latin letters and digits in the ticket's typeface; Chinese stays upright, as slanting it would only distort it. */
 function Printed({ text }: { text: string }) {
   return text
-    .split(/([\d/:–]+)/)
+    .split(/([A-Za-zÀ-ÿ\d/:–][A-Za-zÀ-ÿ\d/:–&.,'’+()\- ]*)/)
     .filter(Boolean)
     .map((part, index) =>
-      /^[\d/:–]/.test(part) ? (
-        <span key={index} className="ticket-digits">
+      /^[A-Za-zÀ-ÿ\d/:–]/.test(part) ? (
+        <span key={index} className="ticket-latin">
           {part}
         </span>
       ) : (
@@ -192,7 +192,9 @@ export function ClassTicket({ occurrence, now, colorIndex, stamp, onMark, onUndo
           <p className="ticket-label" aria-hidden="true">
             CLASS PASS*
           </p>
-          <p className={`mt-2 line-clamp-2 leading-tight font-black ${nameSize}`}>{course.name}</p>
+          <p className={`ticket-name mt-2 line-clamp-2 leading-tight font-black ${nameSize}`}>
+            <Printed text={course.name} />
+          </p>
           <dl className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-2">
             {course.location && (
               <div className="max-w-full shrink-0">

@@ -628,10 +628,13 @@ button.rounded-full.active\:scale-95:not(:disabled):active {
   font-size: 0.8125rem;
   font-weight: 700;
 }
-.ticket-digits {
+.ticket-latin {
   font-family: "Ticket", sans-serif;
   font-style: italic;
   font-weight: 500;
+}
+.ticket-name .ticket-latin {
+  font-weight: 800;
 }
 .ticket-stamp {
   position: absolute;
