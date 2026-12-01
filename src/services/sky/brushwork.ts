@@ -71,29 +71,3 @@ export function paintSky(context: CanvasRenderingContext2D, width: number, look:
     context.stroke();
   }
 }
-
-/** Broken rings of light around the sun or moon. */
-export function paintHalo(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  isDay: boolean,
-  dark: boolean,
-): void {
-  const random = seededRandom(11);
-  const color = isDay ? (dark ? "201 146 52" : "255 226 130") : dark ? "150 150 120" : "244 236 203";
-  context.lineCap = "round";
-  for (let ring = 0; ring < 4; ring += 1) {
-    const radius = 22 + ring * 7;
-    const dashes = 9 + ring * 3;
-    const turn = random() * Math.PI;
-    context.strokeStyle = `rgb(${color} / ${(isDay ? 0.75 : 0.5) - ring * 0.12})`;
-    context.lineWidth = 2.6;
-    for (let dash = 0; dash < dashes; dash += 1) {
-      const from = turn + (dash / dashes) * Math.PI * 2 + random() * 0.1;
-      context.beginPath();
-      context.arc(x, y, radius, from, from + (Math.PI * 2 * 0.62) / dashes);
-      context.stroke();
-    }
-  }
-}

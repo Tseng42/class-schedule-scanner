@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { SKY_HEIGHT, paintHalo, paintSky } from "../services/sky/brushwork";
+import { SKY_HEIGHT, paintSky } from "../services/sky/brushwork";
 import type { SkyLook } from "../services/sky/sky";
 
 /** Percent across, px down, px wide. On the left they stay above the title, so they never sit behind the text. */
@@ -55,7 +55,6 @@ export function HomeSky({ look }: { look: SkyLook }) {
       canvas.height = SKY_HEIGHT * scale;
       context.setTransform(scale, 0, 0, scale, 0, 0);
       paintSky(context, width, look, darkMode.matches);
-      paintHalo(context, (width * (56 + progress * 34)) / 100, top, isDay, darkMode.matches);
     };
     paint();
     const resize = new ResizeObserver(paint);
@@ -65,7 +64,7 @@ export function HomeSky({ look }: { look: SkyLook }) {
       resize.disconnect();
       darkMode.removeEventListener("change", paint);
     };
-  }, [look, progress, top, isDay]);
+  }, [look]);
 
   return (
     <div
