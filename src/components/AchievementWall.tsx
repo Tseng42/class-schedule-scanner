@@ -1,7 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { BadgeCard } from "./BadgeCard";
 import type { Schedule } from "../schema/schedule";
 import type { AppSettings } from "../schema/settings";
-import { BADGES, LEVEL_NAMES, badgeProgress, levelKey } from "../services/achievements/achievements";
+import {
+  BADGES,
+  LEVEL_NAMES,
+  badgeProgress,
+  foilOf,
+  levelKey,
+  type BadgeDef,
+} from "../services/achievements/achievements";
 import { toDateKey } from "../services/scheduling/dateKey";
 import { formatDateRange } from "../lib/formatDate";
 
@@ -14,6 +22,12 @@ interface AchievementWallProps {
 export function AchievementWall({ schedule, settings }: AchievementWallProps) {
   const progress = useMemo(() => badgeProgress(schedule, settings, new Date()), [schedule, settings]);
   const earned = schedule.achievements ?? {};
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const topLevel = (badge: BadgeDef) =>
+    badge.levels.reduce((top, _, index) => (earned[levelKey(badge.id, index + 1)] ? index + 1 : top), 0);
+  const openBadge = BADGES.find((badge) => badge.id === openId);
+  const openLevel = openBadge ? topLevel(openBadge) : 0;
 
   return (
     <>
@@ -26,15 +40,13 @@ export function AchievementWall({ schedule, settings }: AchievementWallProps) {
           const earnedLevels = badge.levels.filter((_, index) => earned[levelKey(badge.id, index + 1)]).length;
           const next = badge.levels[earnedLevels];
           const firstEarnedAt = earned[levelKey(badge.id, 1)];
-          return (
-            <li
-              key={badge.id}
-              className={`flex gap-3 rounded-2xl px-3 py-3 ${earnedLevels > 0 ? "bg-white" : "bg-white/50"}`}
-            >
+          const level = topLevel(badge);
+          const content = (
+            <>
               <span
                 aria-hidden="true"
                 className={`grid size-11 shrink-0 place-items-center rounded-full text-2xl ${
-                  earnedLevels > 0 ? "bg-lime" : "bg-ink/10 opacity-50 grayscale"
+                  level > 0 ? `foil-${foilOf(badge, level)}` : "bg-ink/10 opacity-50 grayscale"
                 }`}
               >
                 {badge.emoji}
@@ -77,10 +89,34 @@ export function AchievementWall({ schedule, settings }: AchievementWallProps) {
                   </span>
                 )}
               </span>
+            </>
+          );
+          return (
+            <li key={badge.id}>
+              {level > 0 ? (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setOpenId(badge.id)}
+                  className="flex h-full w-full gap-3 rounded-2xl bg-white px-3 py-3 text-left"
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className="flex h-full gap-3 rounded-2xl bg-white/50 px-3 py-3">{content}</div>
+              )}
             </li>
           );
         })}
       </ul>
+      {openBadge && openLevel > 0 && (
+        <BadgeCard
+          badge={openBadge}
+          level={openLevel}
+          earnedAt={earned[levelKey(openBadge.id, openLevel)]}
+          onClose={() => setOpenId(null)}
+        />
+      )}
     </>
   );
 }

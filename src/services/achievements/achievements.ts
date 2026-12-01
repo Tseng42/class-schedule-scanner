@@ -43,6 +43,12 @@ export const BADGES: BadgeDef[] = [
 
 export const LEVEL_NAMES = ["銅", "銀", "金"];
 
+/** How a badge at this level shines. One-level badges count as 金. */
+export function foilOf(badge: BadgeDef, level: number): "bronze" | "silver" | "gold" {
+  if (badge.levels.length === 1) return "gold";
+  return (["bronze", "silver", "gold"] as const)[level - 1];
+}
+
 /** Storage key for one level of a badge, e.g. "early:2" for 早八戰士 銀. */
 export function levelKey(id: BadgeId, level: number): string {
   return `${id}:${level}`;
