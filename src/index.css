@@ -532,6 +532,154 @@ button.rounded-full.active\:scale-95:not(:disabled):active {
   }
 }
 
+/* 課程票根: a black boarding pass. Only latin letters and digits come from the bundled typeface. */
+@font-face {
+  font-family: "Ticket";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/montserrat/files/montserrat-latin-500-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Ticket";
+  font-style: italic;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/montserrat/files/montserrat-latin-800-italic.woff2") format("woff2");
+}
+.class-ticket {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 8.25rem;
+  color: #fff;
+}
+.ticket-glow {
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 1.25rem;
+  filter: blur(9px);
+  background:
+    radial-gradient(60% 90% at 12% 30%, var(--glow-1), transparent 75%),
+    radial-gradient(50% 90% at 92% 85%, var(--glow-2), transparent 75%), var(--glow-0);
+}
+.ticket-main,
+.ticket-stub {
+  --bite: 6px;
+  --notch: 10px;
+  background: #0b0b0d;
+  mask-composite: intersect;
+  mask-repeat: round, no-repeat, no-repeat;
+}
+/* Bites along the outer edge, and half of each round notch at the ends of the tear line. */
+.ticket-main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  border-radius: 0.75rem 0 0 0.75rem;
+  padding: 0.875rem 0.75rem 0.875rem 1.25rem;
+  mask-image:
+    radial-gradient(circle at 0 50%, transparent calc(var(--bite) - 0.5px), #000 var(--bite)),
+    radial-gradient(circle at 100% 0, transparent calc(var(--notch) - 0.5px), #000 var(--notch)),
+    radial-gradient(circle at 100% 100%, transparent calc(var(--notch) - 0.5px), #000 var(--notch));
+  mask-size:
+    100% 17px,
+    100% 100%,
+    100% 100%;
+}
+.ticket-stub {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: 0 0.75rem 0.75rem 0;
+  border-left: 2px dashed rgb(255 255 255 / 0.45);
+  transform-origin: 0 100%;
+  touch-action: pan-y;
+  user-select: none;
+  mask-image:
+    radial-gradient(circle at 100% 50%, transparent calc(var(--bite) - 0.5px), #000 var(--bite)),
+    radial-gradient(circle at 0 0, transparent calc(var(--notch) - 0.5px), #000 var(--notch)),
+    radial-gradient(circle at 0 100%, transparent calc(var(--notch) - 0.5px), #000 var(--notch));
+  mask-size:
+    100% 17px,
+    100% 100%,
+    100% 100%;
+  mask-origin: border-box;
+  mask-clip: border-box;
+}
+.ticket-label {
+  font: italic 800 0.8125rem/1 "Ticket", sans-serif;
+  letter-spacing: 0.01em;
+}
+.ticket-main > .ticket-label {
+  padding-bottom: 0.375rem;
+  border-bottom: 2px solid #fff;
+}
+.ticket-main dt {
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: rgb(255 255 255 / 0.75);
+}
+.ticket-main dd {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.ticket-digits {
+  font-family: "Ticket", sans-serif;
+  font-style: italic;
+  font-weight: 500;
+}
+.ticket-stamp {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  width: 3.75rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 3px double #fff;
+  border-radius: 999px;
+  background: #0b0b0d;
+  font-size: 1rem;
+  font-weight: 900;
+  transform: rotate(-12deg);
+}
+.ticket-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+.ticket-row[data-leaving] {
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticket-row {
+    transition:
+      grid-template-rows 0.3s ease,
+      opacity 0.2s ease;
+  }
+  .ticket-stamp {
+    animation: ticket-stamp 0.25s 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+}
+@keyframes ticket-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.7);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .ticket-glow {
+    opacity: 0.7;
+  }
+}
+
 /* 收藏櫃: a medal box lined with navy velvet, whose nap is fine noise and whose folds are soft light. */
 .medal-case {
   background:

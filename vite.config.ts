@@ -11,6 +11,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
+        // woff2: the ticket's typeface, so it's there offline too.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
         // Never cache the AI API calls — they're POST requests anyway (never
         // cached by the Cache API) and reminder timing depends on fresh data.
         // /__/auth/* is Firebase's sign-in helper, proxied by vercel.json: the

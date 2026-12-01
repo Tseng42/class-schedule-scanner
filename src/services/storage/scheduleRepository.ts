@@ -204,6 +204,17 @@ export function setAttendance(key: string, status: AttendanceStatus): Schedule {
   return updated;
 }
 
+/** Takes a mark back. Only while its upload is still being held (see holdSync): a merge would restore it. */
+export function removeAttendance(key: string): Schedule {
+  const current = loadSchedule();
+  const attendance = { ...current.attendance };
+  delete attendance[key];
+  const updated: Schedule = { ...current, attendance };
+  persist(updated);
+  requestSync("schedule");
+  return updated;
+}
+
 /** Stores the result of a cloud merge. Does not request another sync — it came from one. */
 export function applySyncedSchedule(schedule: Schedule): void {
   persist(scheduleSchema.parse(schedule));

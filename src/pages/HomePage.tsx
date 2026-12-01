@@ -23,9 +23,10 @@ import { WeeklyTimetable } from "../components/WeeklyTimetable";
 import { RollingNumber } from "../components/RollingNumber";
 import { burstConfetti } from "../lib/confetti";
 import { AwardCeremony } from "../components/AwardCeremony";
+import { useStampedTickets } from "../hooks/useStampedTickets";
 import { useAwardQueue } from "../hooks/useAwardQueue";
 import { badgeProgress, reachedLevels } from "../services/achievements/achievements";
-import { recordAchievements } from "../services/storage/scheduleRepository";
+import { recordAchievements, removeAttendance } from "../services/storage/scheduleRepository";
 import { formatDateRange } from "../lib/formatDate";
 import { WeeklyReviewCard } from "../components/WeeklyReviewCard";
 import { buildWeeklyReview, isWeeklyReviewDay } from "../services/scheduling/weeklyReview";
@@ -162,8 +163,12 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     () => buildWeeklyReview(schedule, settings, new Date(`${dateKey}T00:00:00`)),
     [schedule, settings, dateKey],
   );
+  const { stamped, stamp, drop: dropStamp } = useStampedTickets();
+  // A badge is kept for good, so it waits until the mark that earned it can no longer be undone.
+  const undoable = stamped.some((ticket) => !ticket.leaving);
   const { shown: awards, add: addAwards, take: takeAwards } = useAwardQueue(focus.run !== null);
   useEffect(() => {
+    if (undoable) return;
     const fresh = reached.filter((key) => !schedule.achievements?.[key]);
     if (fresh.length === 0) return;
     try {
@@ -172,7 +177,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
       return; // Storage full: try again next time instead of celebrating something not saved.
     }
     addAwards(fresh);
-  }, [reached, schedule.achievements, addAwards]);
+  }, [reached, schedule.achievements, addAwards, undoable]);
   const nearLimit = useMemo(
     () => listCoursesNearLimit(schedule, settings, new Date(`${dateKey}T12:00:00`)),
     [schedule, settings, dateKey],
@@ -288,6 +293,26 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     try {
       setSchedule(setAttendance(attendanceKey(occurrence), status));
       setAttendanceError(null);
+      return true;
+    } catch (error) {
+      setAttendanceError(error instanceof Error ? error.message : "儲存失敗");
+      return false;
+    }
+  };
+
+  const handleTicketMark = (occurrence: CourseOccurrence, status: AttendanceStatus) => {
+    // Stamped first: its hold has to be in place before saving asks for an upload.
+    stamp(occurrence, status);
+    const saved = handleMark(occurrence, status);
+    if (!saved) dropStamp(attendanceKey(occurrence));
+    return saved;
+  };
+
+  const handleTicketUndo = (key: string) => {
+    try {
+      setSchedule(removeAttendance(key));
+      setAttendanceError(null);
+      dropStamp(key);
     } catch (error) {
       setAttendanceError(error instanceof Error ? error.message : "儲存失敗");
     }
@@ -413,7 +438,15 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         </section>
       )}
 
-      <AttendancePrompt unmarked={unmarked} now={now} onMark={handleMark} error={attendanceError} />
+      <AttendancePrompt
+        unmarked={unmarked}
+        stamped={stamped}
+        colorIndexOf={(courseId) => courseColorIndex(schedule, courseId) ?? 0}
+        now={now}
+        onMark={handleTicketMark}
+        onUndo={handleTicketUndo}
+        error={attendanceError}
+      />
 
       {current ? (
         <div className="flex items-start justify-between gap-4 rounded-3xl bg-lime p-5 text-ink">

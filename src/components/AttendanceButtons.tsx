@@ -6,13 +6,20 @@ interface AttendanceButtonsProps {
   /** Read out by screen readers for the whole row, e.g. "微積分 今天 13:10–16:00 出缺席". */
   label: string;
   selected?: AttendanceStatus;
+  /** Which to offer; all of them unless given. */
+  statuses?: AttendanceStatus[];
   onSelect: (status: AttendanceStatus) => void;
 }
 
-export function AttendanceButtons({ label, selected, onSelect }: AttendanceButtonsProps) {
+export function AttendanceButtons({ label, selected, statuses, onSelect }: AttendanceButtonsProps) {
+  const options = ATTENDANCE_OPTIONS.filter((option) => !statuses || statuses.includes(option.status));
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-5 gap-1.5">
-      {ATTENDANCE_OPTIONS.map((option) => {
+    <div
+      role="group"
+      aria-label={label}
+      className={`grid gap-1.5 ${options.length === 4 ? "grid-cols-4" : "grid-cols-5"}`}
+    >
+      {options.map((option) => {
         const isSelected = option.status === selected;
         return (
           <button

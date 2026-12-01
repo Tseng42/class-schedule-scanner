@@ -12,6 +12,9 @@ let handler: ((kind: SyncKind) => void) | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let pendingKinds = new Set<SyncKind>();
 
+/** While above 0, changes wait to be uploaded. */
+let holds = 0;
+
 function flush(): void {
   if (timer !== null) {
     clearTimeout(timer);
@@ -30,7 +33,24 @@ export function onSyncRequested(callback: (kind: SyncKind) => void): void {
 export function requestSync(kind: SyncKind): void {
   pendingKinds.add(kind);
   if (timer !== null) clearTimeout(timer);
-  timer = setTimeout(flush, DEBOUNCE_MS);
+  timer = setTimeout(flushUnlessHeld, DEBOUNCE_MS);
+}
+
+function flushUnlessHeld(): void {
+  timer = null;
+  if (holds === 0) flush();
+}
+
+/** Keeps changes on this device until the returned function is called, or the page is hidden. */
+export function holdSync(): () => void {
+  holds += 1;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    holds -= 1;
+    if (holds === 0 && timer === null) flush();
+  };
 }
 
 if (typeof document !== "undefined") {
