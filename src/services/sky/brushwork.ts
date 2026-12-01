@@ -21,6 +21,40 @@ const SWIRLS = [
   [0.22, 190, 1, 70],
 ];
 
+/** Moon paint: mostly the pale yellow it has always been, with a few warmer, whiter and shadowed strokes. */
+const MOON_PAINT = ["#f4eccb", "#f4eccb", "#fbf6e0", "#f0dc9a", "#e3cf8c", "#d8c48c"];
+const MOON_RADIUS = 0.43;
+
+/** The lit part of the moon in short strokes that curl around its middle, in a square `size` px wide. */
+export function paintMoon(context: CanvasRenderingContext2D, size: number, lit: number, waxing: boolean): void {
+  const random = seededRandom(11);
+  const radius = size * MOON_RADIUS;
+  context.clearRect(0, 0, size, size);
+  context.save();
+  context.translate(size / 2, size / 2);
+  // The lit side faces the sun, which is below the moon's right after sunset and below its left before sunrise.
+  if (!waxing) context.scale(-1, 1);
+  context.rotate(Math.PI / 9);
+  context.beginPath();
+  context.arc(0, 0, radius, -Math.PI / 2, Math.PI / 2);
+  context.ellipse(0, 0, radius * Math.abs(1 - 2 * lit), radius, 0, Math.PI / 2, -Math.PI / 2, lit < 0.5);
+  context.closePath();
+  context.fillStyle = MOON_PAINT[0];
+  context.fill();
+  context.clip();
+  context.lineCap = "round";
+  for (let index = 0; index < 110; index += 1) {
+    const out = Math.sqrt(random()) * radius;
+    const from = random() * Math.PI * 2;
+    context.strokeStyle = MOON_PAINT[Math.floor(random() * MOON_PAINT.length)];
+    context.lineWidth = size * (0.03 + random() * 0.035);
+    context.beginPath();
+    context.arc(0, 0, out, from, from + Math.min(1.6, (size * 0.16) / Math.max(out, 1)));
+    context.stroke();
+  }
+  context.restore();
+}
+
 function seededRandom(start: number): () => number {
   let seed = start;
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;

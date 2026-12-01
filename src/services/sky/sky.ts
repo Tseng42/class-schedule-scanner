@@ -3,8 +3,9 @@
  * position equations), and the colors the home screen's sky takes from it.
  */
 
-/** 臺中. Towns north and south are a few minutes off, which doesn't show in a gradient. */
-const CENTRAL_TAIWAN = { latitude: 24.15, longitude: 120.67 };
+import { moonPosition, type MoonPosition } from "./moon";
+import { CENTRAL_TAIWAN } from "./place";
+
 /** Sun center this far below the horizon is sunrise/sunset: refraction plus the sun's radius. */
 const HORIZON = -0.833;
 const RAD = Math.PI / 180;
@@ -168,6 +169,7 @@ const STOPS = 20;
 
 export interface SkyLook {
   sun: SunPosition;
+  moon: MoonPosition;
   /** CSS colors from the top of the sky to the horizon, for light and dark mode. */
   light: string[];
   dark: string[];
@@ -200,6 +202,7 @@ export function skyLook(now: Date, place = CENTRAL_TAIWAN): SkyLook {
   const ramp = Array.from({ length: STOPS }, (_, index) => mix(top, horizon, index / (STOPS - 1)));
   return {
     sun,
+    moon: moonPosition(now, place),
     palette,
     light: ramp.map((color) =>
       css(whiteText ? clampLuminance(color, 0, WHITE_TEXT_MAX) : clampLuminance(color, BLACK_TEXT_MIN, 1)),

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { SKY_HEIGHT, paintSky } from "../services/sky/brushwork";
+import { SKY_HEIGHT, paintMoon, paintSky } from "../services/sky/brushwork";
 import type { SkyLook } from "../services/sky/sky";
 
 /** Percent across, px down, px wide. On the left they stay above the title, so they never sit behind the text. */
@@ -28,6 +28,27 @@ const STARS: [number, number, number][] = [
   [97, 56, 1],
 ];
 
+const MOON_SIZE = 32;
+/** Less lit than this, within a day or so of new moon, there's nothing to see. */
+const MOON_MIN_LIT = 0.02;
+
+function Moon({ lit, waxing, left, top }: { lit: number; waxing: boolean; left: string; top: number }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const scale = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
+    canvas.width = MOON_SIZE * scale;
+    canvas.height = MOON_SIZE * scale;
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    paintMoon(context, MOON_SIZE, lit, waxing);
+  }, [lit, waxing]);
+
+  return <canvas ref={canvasRef} className="absolute size-8 -translate-x-1/2 -translate-y-1/2" style={{ left, top }} />;
+}
+
 function layer(colors: string[]): string {
   return `linear-gradient(to bottom, ${colors.join(", ")})`;
 }
@@ -37,9 +58,13 @@ function layer(colors: string[]): string {
  * to the right half, clear of the title and date.
  */
 export function HomeSky({ look }: { look: SkyLook }) {
-  const { isDay, progress } = look.sun;
+  const { isDay } = look.sun;
+  const { moon } = look;
+  const moonShows = !isDay && moon.isUp && moon.lit >= MOON_MIN_LIT;
+  const progress = isDay ? look.sun.progress : moon.progress;
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const left = `${56 + progress * 34}%`;
+  const across = 56 + progress * 34;
+  const left = `${across}%`;
   const top = 84 - Math.sin(progress * Math.PI) * 46;
 
   useEffect(() => {
@@ -80,23 +105,23 @@ export function HomeSky({ look }: { look: SkyLook }) {
       <div className="absolute inset-0 hidden dark:block" style={{ background: layer(look.dark) }} />
       <canvas ref={canvasRef} className="absolute inset-0 size-full" />
       {look.stars > 0 &&
-        STARS.map(([x, y, size]) => (
+        STARS.filter(
+          // The moon's dark side still hides what's behind it.
+          ([x, y]) => !moonShows || Math.hypot(((x - across) / 100) * window.innerWidth, y - top) > MOON_SIZE / 2,
+        ).map(([x, y, size]) => (
           <span
             key={`${x}-${y}`}
             className="absolute rounded-full bg-white"
             style={{ left: `${x}%`, top: y, width: size, height: size, opacity: look.stars * 0.8 }}
           />
         ))}
-      {isDay ? (
+      {isDay && (
         <span
           className="absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffe9a3] dark:bg-[#d9a441]"
           style={{ left, top, boxShadow: "0 0 24px 6px rgb(255 225 140 / 0.45)" }}
         />
-      ) : (
-        <svg viewBox="0 0 32 32" className="absolute size-8 -translate-x-1/2 -translate-y-1/2" style={{ left, top }}>
-          <path d="M21 3A13.5 13.5 0 1 0 29 22A11 11 0 0 1 21 3Z" fill="#f4eccb" />
-        </svg>
       )}
+      {moonShows && <Moon lit={moon.lit} waxing={moon.waxing} left={left} top={top} />}
     </div>
   );
 }
