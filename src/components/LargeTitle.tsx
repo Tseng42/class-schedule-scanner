@@ -1,9 +1,11 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { TitleBarSlotContext } from "../lib/titleBarSlot";
 
 interface LargeTitleProps {
   children: string;
+  /** Light-mode color, when the title sits on something other than the page background. */
+  color?: string;
   /** For subpages: the bar gets a back button too, so going back doesn't need a scroll to the top. */
   back?: { label: string; onClick: () => void };
 }
@@ -13,7 +15,7 @@ interface LargeTitleProps {
  * bar with the title in small type fades in, and fades out again on the way back up.
  * Watched with IntersectionObserver rather than scroll-driven CSS, which needs Safari 26.
  */
-export function LargeTitle({ children, back }: LargeTitleProps) {
+export function LargeTitle({ children, color, back }: LargeTitleProps) {
   const slot = useContext(TitleBarSlotContext);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -34,7 +36,11 @@ export function LargeTitle({ children, back }: LargeTitleProps) {
 
   return (
     <>
-      <h1 ref={titleRef} className="text-3xl font-black tracking-tight text-ink dark:text-white">
+      <h1
+        ref={titleRef}
+        className={`text-3xl font-black tracking-tight dark:text-white ${color ? "text-(--title-color)" : "text-ink"}`}
+        style={color ? ({ "--title-color": color } as CSSProperties) : undefined}
+      >
         {children}
       </h1>
       {slot &&

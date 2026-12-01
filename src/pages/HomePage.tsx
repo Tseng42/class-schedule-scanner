@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { LargeTitle } from "../components/LargeTitle";
 import { collapseBack, expandFrom, expandSourceOf } from "../lib/expandTransition";
 import { loadSchedule, setAttendance, updateCourseEvent } from "../services/storage/scheduleRepository";
@@ -12,6 +12,8 @@ import { SemesterReviewStory } from "../components/SemesterReviewStory";
 import { UpcomingEvents } from "../components/UpcomingEvents";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { ExamPrepSheet } from "../components/ExamPrepSheet";
+import { HomeSky } from "../components/HomeSky";
+import { useSky } from "../hooks/useSky";
 import { FocusCard } from "../components/FocusCard";
 import { FocusGarden } from "../components/FocusGarden";
 import { courseColorIndex } from "../services/focus/garden";
@@ -141,6 +143,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   }, [justEndedKey]);
 
   // Scanning the whole semester is cheap but not free, and `now` ticks every second near the end of a class.
+  const sky = useSky(settings.sky === true && schedule.courses.length > 0);
   const minute = Math.floor(now.getTime() / 60000);
   const unmarked = useMemo(
     () => listUnmarkedClasses(schedule, settings, new Date(minute * 60000)),
@@ -352,8 +355,14 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-8">
       <header>
-        <LargeTitle>課表</LargeTitle>
-        <p className="mt-1 text-sm font-bold text-ink/60 dark:text-white/60">{todayLabel}</p>
+        {sky && <HomeSky look={sky} />}
+        <LargeTitle color={sky?.text}>課表</LargeTitle>
+        <p
+          className={`mt-1 text-sm font-bold ${sky ? "text-(--date-color) dark:text-white" : "text-ink/60 dark:text-white/60"}`}
+          style={sky ? ({ "--date-color": sky.text } as CSSProperties) : undefined}
+        >
+          {todayLabel}
+        </p>
       </header>
 
       {showNudge && review && (

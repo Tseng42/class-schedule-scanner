@@ -47,7 +47,7 @@ export function WeeklyReviewCard({ review, onDismiss }: WeeklyReviewCardProps) {
   ].filter(Boolean);
 
   return (
-    <section className="rounded-3xl bg-lime/60 p-4 text-ink dark:bg-lime/15 dark:text-white">
+    <section className="rounded-3xl bg-[color-mix(in_srgb,var(--color-lime)_60%,var(--color-cream))] p-4 text-ink dark:bg-lime/15 dark:text-white">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-black">上週小回顧</h2>

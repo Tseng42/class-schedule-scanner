@@ -238,7 +238,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-cream dark:bg-ink">
+    <div className="isolate min-h-screen bg-cream dark:bg-ink">
       <div ref={setTitleBarSlot} />
       <TitleBarSlotContext.Provider value={titleBarSlot}>
         <div

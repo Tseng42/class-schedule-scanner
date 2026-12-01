@@ -34,6 +34,8 @@ export const appSettingsSchema = z.object({
   passingScore: z.number().min(1).max(100).optional(),
   /** Monday key of the week whose 每週小回顧 card was put away; synced so it stays away on every device. */
   weeklyReviewDismissed: z.string().optional(),
+  /** 會變的天空 behind the home screen's title. Absent means off. */
+  sky: z.boolean().optional(),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
