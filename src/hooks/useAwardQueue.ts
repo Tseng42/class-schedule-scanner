@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { isMorphing } from "../lib/expandTransition";
 import { byLevel } from "../services/achievements/achievements";
 
 /** Badges not awarded yet. Kept outside the page so leaving it before they're shown doesn't lose them. */
@@ -29,7 +30,7 @@ export function useAwardQueue(busy: boolean) {
   useEffect(() => {
     if (!queued || open || busy) return;
     const timer = window.setInterval(() => {
-      if (document.hidden || document.querySelector('[aria-modal="true"]')) return;
+      if (document.hidden || isMorphing() || document.querySelector('[aria-modal="true"]')) return;
       setOpen(true);
     }, CHECK_MS);
     return () => window.clearInterval(timer);

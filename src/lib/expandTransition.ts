@@ -21,6 +21,13 @@ const EASE = "cubic-bezier(0.2, 0, 0, 1)";
 /** Where the open panel came from, to shrink back into. One panel is open at a time. */
 let openedFrom: HTMLElement | null = null;
 
+/** Panels growing or shrinking right now. The browser takes a moment before it puts a new one on screen. */
+let morphing = 0;
+
+export function isMorphing(): boolean {
+  return morphing > 0;
+}
+
 function canAnimate(): boolean {
   return (
     typeof document.startViewTransition === "function" &&
@@ -42,6 +49,7 @@ function morph(from: HTMLElement, findTo: () => HTMLElement | null, update: () =
 
   setNames(from, true);
   root.style.setProperty("--expand-ms", `${ms}ms`);
+  morphing += 1;
   const transition = document.startViewTransition(() => {
     setNames(from, false);
     flushSync(update);
@@ -62,6 +70,7 @@ function morph(from: HTMLElement, findTo: () => HTMLElement | null, update: () =
       // Skipped transition, or no pseudo-element animation support: the corners just don't morph.
     });
   transition.finished.finally(() => {
+    morphing -= 1;
     if (to) setNames(to, false);
     root.style.removeProperty("--expand-ms");
   });
