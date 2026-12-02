@@ -1,7 +1,7 @@
 import { accentHex } from "../../lib/theme";
 import { CANVAS_FONT as FONT, canvasToBlob, shareOrDownloadImage } from "../share/shareImage";
 import type { Skyline } from "./skylineData";
-import { FLOOR_HEIGHT, SkylineScene, parseColor } from "./skylineScene";
+import { FLOOR_HEIGHT, SkylineScene, paleColor, parseColor } from "./skylineScene";
 
 /** Instagram / TikTok story size, like the semester review's card. */
 const WIDTH = 1080;
@@ -30,7 +30,7 @@ export function drawFlatCity(
   width: number,
   height: number,
 ) {
-  const slotColors = colors.map(parseColor);
+  const slotColors = colors.map((color) => paleColor(parseColor(color)));
   const cos = Math.cos(Math.PI / 6);
   const sin = Math.sin(Math.PI / 6);
   const floorsHigh = Math.max(1, skyline.tallest) * FLOOR_HEIGHT;
@@ -61,7 +61,7 @@ export function drawFlatCity(
     const d1 = lot.weekday + 0.93;
     polygon(
       [point(w0, d0, 0), point(w1, d0, 0), point(w1, d1, 0), point(w0, d1, 0)],
-      lot.future ? "#1f2533" : "#2c3345",
+      lot.future ? "#a9adb8" : "#c9ccd3",
     );
     const b0w = lot.week + 0.18;
     const b0d = lot.weekday + 0.18;
@@ -74,13 +74,16 @@ export function drawFlatCity(
       polygon([point(b1w, b0d, h0), point(b1w, b1d, h0), point(b1w, b1d, h1), point(b1w, b0d, h1)], shade(color, 0.55));
       polygon([point(b0w, b1d, h0), point(b1w, b1d, h0), point(b1w, b1d, h1), point(b0w, b1d, h1)], shade(color, 0.4));
       if (floor === lot.floors.length - 1) {
-        polygon([point(b0w, b0d, h1), point(b1w, b0d, h1), point(b1w, b1d, h1), point(b0w, b1d, h1)], shade(color, 0.85));
+        polygon(
+          [point(b0w, b0d, h1), point(b1w, b0d, h1), point(b1w, b1d, h1), point(b0w, b1d, h1)],
+          shade(color, 0.85),
+        );
       }
     });
   }
 }
 
-/** The shareable picture: the city at night and its size. No dates, course names or attendance. */
+/** The shareable picture: the city at night (whatever the time) and its size. No dates, course names or attendance. */
 export function renderSkylineCardCanvas(skyline: Skyline): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;

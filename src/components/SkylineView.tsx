@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { accentHex } from "../lib/theme";
 import type { Skyline, SkylineLot } from "../services/skyline/skylineData";
 import { drawFlatCity } from "../services/skyline/skylineCard";
-import { SkylineScene } from "../services/skyline/skylineScene";
+import { NIGHT_LIGHT, SkylineScene, type CityLight } from "../services/skyline/skylineScene";
 
 interface SkylineViewProps {
   skyline: Skyline;
@@ -13,6 +13,8 @@ interface SkylineViewProps {
   turn?: number;
   /** Told when the device can't draw WebGL and the city is a flat picture that can't turn. */
   onFlat?: () => void;
+  /** Where the sun is; night when left out. */
+  light?: CityLight;
   className?: string;
 }
 
@@ -34,6 +36,7 @@ export function SkylineView({
   onPick,
   turn = 0,
   onFlat,
+  light = NIGHT_LIGHT,
   className = "",
 }: SkylineViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -53,6 +56,9 @@ export function SkylineView({
     let frame = 0;
     let startedAt = prefersStill() ? -Infinity : performance.now();
     let progress = 0;
+    let clock = 0;
+    // Cars and people drive round only in the full-screen city, and not with reduced motion.
+    const traffic = interactive && !prefersStill();
 
     const fit = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -76,15 +82,17 @@ export function SkylineView({
       return () => observer.disconnect();
     }
 
+    scene.setLight(light);
     scene.setCity(skyline, colors);
     const draw = () => {
-      scene.render(progress);
+      scene.render(progress, clock);
     };
     drawRef.current = draw;
     const tick = (time: number) => {
       progress = Math.min(RISE_SECONDS, (time - startedAt) / 1000);
+      clock = time / 1000;
       draw();
-      if (progress < RISE_SECONDS) frame = requestAnimationFrame(tick);
+      if (progress < RISE_SECONDS || traffic) frame = requestAnimationFrame(tick);
     };
     fit();
     if (startedAt === -Infinity) {
@@ -114,7 +122,7 @@ export function SkylineView({
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [skyline]);
+  }, [skyline, light, interactive]);
 
   // The ‹ › buttons turn by a quarter step each press.
   const lastTurn = useRef(turn);

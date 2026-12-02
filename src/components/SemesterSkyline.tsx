@@ -5,7 +5,10 @@ import { formatDateRange } from "../lib/formatDate";
 import { ATTENDANCE_LABELS } from "../services/scheduling/attendance";
 import { dayOfWeekOf, parseDateKey } from "../services/scheduling/dateKey";
 import type { Skyline, SkylineLot } from "../services/skyline/skylineData";
-import { NIGHT_BOTTOM, NIGHT_TOP, shareSkylineCard } from "../services/skyline/skylineCard";
+import { shareSkylineCard } from "../services/skyline/skylineCard";
+import { skyLook, type SkyLook } from "../services/sky/sky";
+import { MOON_MIN_LIT, MOON_SIZE, STARS } from "../services/sky/stars";
+import { Moon } from "./HomeSky";
 import { SkylineView } from "./SkylineView";
 
 interface SemesterSkylineProps {
@@ -36,13 +39,46 @@ function LotDetails({ lot }: { lot: SkylineLot }) {
   );
 }
 
-/** 學期天際線, full screen: the semester as a city at night, one floor per class period attended. */
+function rgbCss([r, g, b]: [number, number, number]): string {
+  return `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
+}
+
+/** The sky behind the city, the same colors as the home sky at this moment, with stars and the moon at night. */
+function CitySky({ look }: { look: SkyLook }) {
+  const { moon } = look;
+  const moonShows = !look.sun.isDay && moon.isUp && moon.lit >= MOON_MIN_LIT;
+  const across = 56 + moon.progress * 34;
+  const top = 120 - Math.sin(moon.progress * Math.PI) * 50;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 -z-10"
+      style={{ background: `linear-gradient(${rgbCss(look.palette.top)}, ${rgbCss(look.palette.horizon)})` }}
+    >
+      {look.stars > 0 &&
+        STARS.filter(
+          ([x, y]) => !moonShows || Math.hypot(((x - across) / 100) * window.innerWidth, y + 40 - top) > MOON_SIZE / 2,
+        ).map(([x, y, size]) => (
+          <span
+            key={`${x}-${y}`}
+            className="absolute rounded-full bg-white"
+            style={{ left: `${x}%`, top: y + 40, width: size, height: size, opacity: look.stars * 0.8 }}
+          />
+        ))}
+      {moonShows && <Moon lit={moon.lit} waxing={moon.waxing} left={`${across}%`} top={top} />}
+    </div>
+  );
+}
+
+/** 學期天際線, full screen: the semester as a white model city under the real sky, one floor per class period attended. */
 export function SemesterSkyline({ skyline, onClose }: SemesterSkylineProps) {
   const [picked, setPicked] = useState<SkylineLot | null>(null);
   const [turn, setTurn] = useState(0);
   const [flat, setFlat] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The sky as it is when the city opens; it doesn't change while it's open.
+  const [look] = useState(() => skyLook(new Date()));
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -92,10 +128,10 @@ export function SemesterSkyline({ skyline, onClose }: SemesterSkylineProps) {
       aria-label="我的學期城市"
       data-expand-target
       data-swipe-ignore
-      className="fixed inset-0 z-[60] flex flex-col overscroll-none text-white"
-      style={{ background: `linear-gradient(${NIGHT_TOP}, ${NIGHT_BOTTOM})` }}
+      className="isolate fixed inset-0 z-[60] flex flex-col overscroll-none text-white"
     >
-      <div className="flex items-start gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))]">
+      <CitySky look={look} />
+      <div className="flex items-start gap-3 bg-gradient-to-b from-black/35 to-transparent px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-6 [text-shadow:0_1px_3px_rgb(0_0_0/0.35)]">
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-black">我的學期城市</h2>
           <p className="mt-1 text-sm font-bold text-white/70">
@@ -125,16 +161,17 @@ export function SemesterSkyline({ skyline, onClose }: SemesterSkylineProps) {
           onPick={setPicked}
           turn={turn}
           onFlat={() => setFlat(true)}
+          light={look.sun}
         />
         {skyline.totalFloors === 0 && (
-          <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm font-bold text-white/80">
+          <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm font-bold text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">
             點名「有到」的課會在這裡蓋成樓
           </p>
         )}
       </div>
 
-      <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <div className="min-h-[5.5rem] rounded-2xl bg-white/10 p-3" aria-live="polite">
+      <div className="bg-gradient-to-t from-black/55 via-black/40 to-transparent px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-[5.5rem] rounded-2xl bg-black/30 p-3 backdrop-blur-sm" aria-live="polite">
           {picked ? (
             <>
               <p className="mb-1 text-xs font-black text-white/70">{dayLabel(picked.dateKey)}</p>
@@ -150,10 +187,20 @@ export function SemesterSkyline({ skyline, onClose }: SemesterSkylineProps) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!flat && (
             <>
-              <button type="button" onClick={() => setTurn((value) => value - 1)} aria-label="向左轉" className={buttonClass}>
+              <button
+                type="button"
+                onClick={() => setTurn((value) => value - 1)}
+                aria-label="向左轉"
+                className={buttonClass}
+              >
                 ‹
               </button>
-              <button type="button" onClick={() => setTurn((value) => value + 1)} aria-label="向右轉" className={buttonClass}>
+              <button
+                type="button"
+                onClick={() => setTurn((value) => value + 1)}
+                aria-label="向右轉"
+                className={buttonClass}
+              >
                 ›
               </button>
             </>
