@@ -762,10 +762,9 @@ button.rounded-full.active\:scale-95:not(:disabled):active {
   }
 }
 
-/* 學期護照: a stamp fills its grid cell; the newest one lands with a thud the first time its page opens. */
+/* 學期護照: postmarks print over each other like real ink; the newest lands with a thud the first time its page opens. */
 .passport-stamp {
-  width: 100%;
-  height: 100%;
+  mix-blend-mode: multiply;
 }
 .passport-stamp-fresh > svg {
   animation: stamp-thud 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.25s backwards;

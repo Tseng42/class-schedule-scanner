@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { formatDateRange } from "../lib/formatDate";
 import { accentHex } from "../lib/theme";
@@ -10,6 +10,7 @@ import {
   type PassportStamp,
 } from "../services/passport/passportData";
 import { parseDateKey } from "../services/scheduling/dateKey";
+import { mondayOf } from "../services/scheduling/weekLayout";
 
 interface SemesterPassportProps {
   passport: Passport;
@@ -18,7 +19,6 @@ interface SemesterPassportProps {
   onClose: () => void;
 }
 
-const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const PAPER = "#f5efe0";
 const COVER = "#1f3a34";
 const GOLD = "#d9bb6a";
@@ -62,89 +62,215 @@ function InkFilter() {
   );
 }
 
-/** One entry stamp: its shape, tilt and ink chosen from the date, with 遲 or 公 when it wasn't a plain 有到. */
-function Stamp({ stamp, page, ink, fresh }: { stamp: PassportStamp; page: PassportPage; ink: string; fresh: boolean }) {
+const DARK_INKS = ["#26272b", "#3a4150", "#4a4540", "#2e3a4a"];
+const LATE_INK = "#b23a32";
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MONO = '"Courier New", Courier, ui-monospace, monospace';
+const SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+/** Mostly dark post-office ink, now and then the course's color; a late class is always stamped red. */
+function inkFor(stamp: PassportStamp, key: string, courseInk: string): string {
+  if (stamp.status === "late") return LATE_INK;
+  if (hash(key, 6) < 0.25) return courseInk;
+  return DARK_INKS[Math.floor(hash(key, 7) * DARK_INKS.length)];
+}
+
+/**
+ * One postmark: a round date stamp with the course around the rim (sometimes double-ringed, sometimes
+ * a box), the date in the middle, and on some, wavy cancellation lines trailing off to the right.
+ */
+function Postmark({
+  stamp,
+  page,
+  courseInk,
+  week,
+  fresh,
+  style,
+}: {
+  stamp: PassportStamp;
+  page: PassportPage;
+  courseInk: string;
+  week: number;
+  fresh: boolean;
+  style: CSSProperties;
+}) {
+  const id = useId();
   const key = `${page.courseId}|${stamp.dateKey}|${stamp.startTime}`;
-  const shape = Math.floor(hash(key, 1) * 4);
-  const tilt = (hash(key, 2) - 0.5) * (stamp.status === "late" ? 34 : 22);
-  const shiftX = (hash(key, 3) - 0.5) * 10;
-  const shiftY = (hash(key, 4) - 0.5) * 10;
+  const ink = inkFor(stamp, key, courseInk);
+  const roll = hash(key, 1);
+  const kind = roll < 0.62 ? "round" : roll < 0.8 ? "double" : "box";
+  const wavy = kind !== "box" && hash(key, 8) < 0.4;
+  const bars = kind === "round" && hash(key, 9) < 0.35;
+  const tilt = (hash(key, 2) - 0.5) * (stamp.status === "late" ? 44 : 28);
   const date = parseDateKey(stamp.dateKey);
-  const day = `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
-  const mark = stamp.status === "late" ? "遲" : stamp.status === "official" ? "公" : null;
-  const text = { fill: ink, fontFamily: '"Ticket", system-ui, sans-serif', fontStyle: "italic" } as const;
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(date.getFullYear());
+  const formats = [
+    { text: `${dd} ${MONTHS[date.getMonth()]} ${yyyy.slice(2)}`, size: 13 },
+    { text: `${yyyy}.${mm}.${dd}`, size: 12.5 },
+    { text: `${mm}·${dd}`, size: 19 },
+  ];
+  const format = formats[Math.floor(hash(key, 10) * formats.length)];
+  const mark = stamp.status === "late" ? "遲到" : stamp.status === "official" ? "公假" : null;
+  const paint = { fill: ink } as const;
+  const [top, bottom] = kind === "double" ? [37, 42] : [34, 40];
 
   return (
     <div
-      className={`passport-stamp ${fresh ? "passport-stamp-fresh" : ""}`}
-      style={{
-        transform: `translate(${shiftX}px, ${shiftY}px) rotate(${tilt}deg)`,
-        opacity: 0.8 + hash(key, 5) * 0.15,
-      }}
+      className={`passport-stamp absolute ${fresh ? "passport-stamp-fresh" : ""}`}
+      style={{ ...style, transform: `rotate(${tilt}deg)`, opacity: 0.72 + hash(key, 5) * 0.23 }}
     >
       <svg viewBox="0 0 100 100" className="size-full overflow-visible">
-        <g filter="url(#passport-ink)">
-          {shape === 0 && (
+        <g filter="url(#passport-ink)" stroke={ink} fill="none">
+          {kind === "box" ? (
             <>
-              <circle cx="50" cy="50" r="45" fill="none" stroke={ink} strokeWidth="4" />
-              <circle cx="50" cy="50" r="38" fill="none" stroke={ink} strokeWidth="1.6" />
-            </>
-          )}
-          {shape === 1 && (
-            <>
-              <rect x="6" y="16" width="88" height="68" rx="8" fill="none" stroke={ink} strokeWidth="4" />
-              <line x1="12" y1="36" x2="88" y2="36" stroke={ink} strokeWidth="1.6" />
-            </>
-          )}
-          {shape === 2 && (
-            <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="none" stroke={ink} strokeWidth="4" />
-          )}
-          {shape === 3 && (
-            <>
-              <ellipse cx="50" cy="50" rx="47" ry="34" fill="none" stroke={ink} strokeWidth="4" />
-              <ellipse
-                cx="50"
-                cy="50"
-                rx="41"
-                ry="28"
-                fill="none"
-                stroke={ink}
-                strokeWidth="1.4"
-                strokeDasharray="3 3"
+              <rect
+                x="4"
+                y="20"
+                width="92"
+                height="60"
+                strokeWidth="2.5"
+                strokeDasharray={hash(key, 11) < 0.5 ? "5 2" : undefined}
               />
+              <text x="50" y="38" textAnchor="middle" fontSize="10" fontWeight="700" stroke="none" style={paint}>
+                {shortName(page.name)}
+              </text>
+              <text
+                x="50"
+                y="57"
+                textAnchor="middle"
+                fontSize="14"
+                fontWeight="700"
+                stroke="none"
+                style={{ ...paint, fontFamily: MONO }}
+              >
+                {yyyy}.{mm}.{dd}
+              </text>
+              <text
+                x="50"
+                y="72"
+                textAnchor="middle"
+                fontSize="9"
+                fontWeight="700"
+                stroke="none"
+                style={{ ...paint, fontFamily: MONO }}
+              >
+                第{week}週 {stamp.startTime}
+                {mark ? ` ${mark}` : ""}
+              </text>
             </>
-          )}
-          <text x="50" y={shape === 1 ? 31 : 33} textAnchor="middle" fontSize="10" fontWeight="800" style={text}>
-            ENTRY ▸
-          </text>
-          <text x="50" y="57" textAnchor="middle" fontSize="20" fontWeight="800" style={text}>
-            {day}
-          </text>
-          <text x="50" y="70" textAnchor="middle" fontSize="8.5" fontWeight="500" style={text}>
-            {WEEKDAYS[date.getDay()]} {stamp.startTime}
-          </text>
-          <text
-            x="50"
-            y={shape === 1 ? 79 : 81}
-            textAnchor="middle"
-            fontSize="9"
-            fontWeight="800"
-            style={{ ...text, fontStyle: "normal" }}
-          >
-            {shortName(page.name)}
-          </text>
-          {mark && (
+          ) : (
             <>
-              <circle cx="86" cy="14" r="11" fill="none" stroke={ink} strokeWidth="2.5" />
-              <text x="86" y="18.5" textAnchor="middle" fontSize="12" fontWeight="900" style={{ fill: ink }}>
-                {mark}
+              <circle cx="50" cy="50" r={kind === "double" ? 46 : 45} strokeWidth={kind === "double" ? 2 : 3} />
+              {kind === "double" && <circle cx="50" cy="50" r="31" strokeWidth="1.5" />}
+              {bars && (
+                <>
+                  <line x1="12" y1="38" x2="88" y2="38" strokeWidth="1.6" />
+                  <line x1="12" y1="66" x2="88" y2="66" strokeWidth="1.6" />
+                </>
+              )}
+              <path id={`${id}-top`} d={`M ${50 - top} 50 A ${top} ${top} 0 0 1 ${50 + top} 50`} stroke="none" />
+              <path
+                id={`${id}-bottom`}
+                d={`M ${50 - bottom} 50 A ${bottom} ${bottom} 0 0 0 ${50 + bottom} 50`}
+                stroke="none"
+              />
+              <text
+                fontSize="11"
+                fontWeight="800"
+                letterSpacing="1"
+                stroke="none"
+                style={{ ...paint, fontFamily: SANS }}
+              >
+                <textPath href={`#${id}-top`} startOffset="50%" textAnchor="middle">
+                  {shortName(page.name)}
+                </textPath>
+              </text>
+              <text
+                fontSize="8.5"
+                fontWeight="700"
+                letterSpacing="1"
+                stroke="none"
+                style={{ ...paint, fontFamily: SANS }}
+              >
+                <textPath href={`#${id}-bottom`} startOffset="50%" textAnchor="middle">
+                  第 {week} 週
+                </textPath>
+              </text>
+              {kind === "double" && (
+                <>
+                  <text x="9.5" y="53" textAnchor="middle" fontSize="7" stroke="none" style={paint}>
+                    ★
+                  </text>
+                  <text x="90.5" y="53" textAnchor="middle" fontSize="7" stroke="none" style={paint}>
+                    ★
+                  </text>
+                </>
+              )}
+              <text
+                x="50"
+                y="55"
+                textAnchor="middle"
+                fontSize={kind === "double" ? format.size * 0.85 : format.size}
+                fontWeight="700"
+                stroke="none"
+                style={{ ...paint, fontFamily: MONO }}
+              >
+                {format.text}
+              </text>
+              <text
+                x="50"
+                y="64"
+                textAnchor="middle"
+                fontSize="7.5"
+                fontWeight="700"
+                stroke="none"
+                style={{ ...paint, fontFamily: MONO }}
+              >
+                {stamp.startTime}
+                {mark ? ` ${mark}` : ""}
               </text>
             </>
           )}
+          {wavy &&
+            [32, 41, 50, 59, 68].map((y) => (
+              <path key={y} d={`M 94 ${y} q 10 -6 20 0 t 20 0 t 20 0 t 20 0`} strokeWidth="2.2" />
+            ))}
         </g>
       </svg>
     </div>
   );
+}
+
+const COLUMNS = 3;
+/** Rows sit a little closer than columns, and alternate rows shift sideways, so edges just touch. */
+const ROW_STEP = 0.86;
+
+/** Where each postmark lands on the page, in grid cells: scattered but never over another's date. */
+function scatter(page: PassportPage) {
+  const rows = Math.ceil(page.stamps.length / COLUMNS);
+  const height = rows * ROW_STEP + 0.35;
+  const items = page.stamps.map((stamp, index) => {
+    const key = `${page.courseId}|${stamp.dateKey}|${stamp.startTime}`;
+    const row = Math.floor(index / COLUMNS);
+    const column = index % COLUMNS;
+    const size = 0.82 + hash(key, 12) * 0.22;
+    const loose = column + 0.5 + (row % 2 ? 0.15 : -0.15) + (hash(key, 3) - 0.5) * 0.16;
+    // Only a sliver of an edge stamp runs off the page.
+    const x = Math.min(COLUMNS - size / 2 + 0.06, Math.max(size / 2 - 0.06, loose));
+    const y = row * ROW_STEP + 0.6 + (hash(key, 4) - 0.5) * 0.16;
+    return {
+      stamp,
+      style: {
+        left: `${((x - size / 2) / COLUMNS) * 100}%`,
+        top: `${((y - size / 2) / height) * 100}%`,
+        width: `${(size / COLUMNS) * 100}%`,
+        aspectRatio: "1",
+      } satisfies CSSProperties,
+    };
+  });
+  return { height, items };
 }
 
 function Cover({ passport }: { passport: Passport }) {
@@ -180,13 +306,18 @@ function CoursePage({
   number,
   color,
   current,
+  startKey,
 }: {
   page: PassportPage;
+  startKey: string;
   number: number;
   color: string;
   current: boolean;
 }) {
   const ink = inkOf(color);
+  const layout = useMemo(() => scatter(page), [page]);
+  const firstMonday = useMemo(() => mondayOf(parseDateKey(startKey)).getTime(), [startKey]);
+  const weekOf = (dateKey: string) => Math.floor((parseDateKey(dateKey).getTime() - firstMonday) / (7 * 86400000)) + 1;
   // The newest stamp lands with a thud the first time its page is turned to.
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -219,18 +350,29 @@ function CoursePage({
         {page.stamps.length === 0 ? (
           <p className="pt-10 text-center text-sm font-bold text-ink/50">還沒有章。點名「有到」就會蓋上第一個。</p>
         ) : (
-          <ul className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4" aria-label={`${page.name}的章`}>
-            {page.stamps.map((stamp, index) => (
-              <li key={`${stamp.dateKey}|${stamp.startTime}`} className="aspect-square">
-                <Stamp
+          <div
+            role="list"
+            aria-label={`${page.name}的章`}
+            className="relative w-full overflow-hidden"
+            style={{ aspectRatio: `${COLUMNS} / ${layout.height}` }}
+          >
+            {layout.items.map(({ stamp, style }, index) => (
+              <div key={`${stamp.dateKey}|${stamp.startTime}`} role="listitem" className="contents">
+                <span className="sr-only">
+                  {stamp.dateKey} {stamp.startTime}
+                  {stamp.status === "late" ? " 遲到" : stamp.status === "official" ? " 公假" : ""}
+                </span>
+                <Postmark
                   stamp={stamp}
                   page={page}
-                  ink={ink}
+                  courseInk={ink}
+                  week={weekOf(stamp.dateKey)}
                   fresh={current && !seen && index === page.stamps.length - 1}
+                  style={style}
                 />
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </div>
       <p className="border-t-2 border-dashed border-ink/15 px-5 py-3 text-sm font-black">{stats.join(" · ")}</p>
@@ -327,6 +469,7 @@ export function SemesterPassport({ passport, courseId, onClose }: SemesterPasspo
               number={index + 1}
               color={colors[page.colorIndex] ?? colors[0]}
               current={current === index + 1}
+              startKey={passport.startKey}
             />
           </section>
         ))}
