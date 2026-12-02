@@ -13,7 +13,7 @@ export default defineConfig({
       workbox: {
         // woff2: the ticket's typeface, so it's there offline too.
         globPatterns: ['**/*.{js,css,html,woff2}'],
-        // The board's Chinese bitmap typeface is about 600 KB: fetched only when the board
+        // The board's Chinese bitmap typeface is about 400 KB: fetched only when the board
         // is first shown, then kept, rather than downloaded by everyone on install.
         globIgnores: ['**/fusion-pixel-*'],
         runtimeCaching: [

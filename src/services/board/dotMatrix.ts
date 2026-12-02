@@ -1,7 +1,7 @@
-import pixelFontUrl from "@fontsource/fusion-pixel-12px-proportional-tc/files/fusion-pixel-12px-proportional-tc-latin-400-normal.woff2?url";
+import pixelFontUrl from "@fontsource/fusion-pixel-10px-proportional-tc/files/fusion-pixel-10px-proportional-tc-latin-400-normal.woff2?url";
 
-/** Dots per row: the bitmap typeface is drawn on a 12-pixel grid. */
-export const ROW_DOTS = 12;
+/** Dots per row: the bitmap typeface is drawn on a 10-pixel grid. */
+export const ROW_DOTS = 10;
 const FAMILY = "BoardPixel";
 /** Until the bitmap typeface is in, the system's Chinese font stands in, coarser at this size. */
 const FALLBACK = '"PingFang TC", "Microsoft JhengHei", sans-serif';
@@ -48,7 +48,7 @@ function segments(text: string, digitsWhite: boolean): { text: string; color: Do
 
 /** Drawn this many times larger, then read at the middle of each dot, so half-pixel edges don't blur a stroke. */
 const SCALE = 4;
-/** Font pixels above the baseline that the 12-pixel glyphs start at; one more row below takes descenders. */
+/** Font pixels above the baseline that the 10-pixel glyphs start at; one more row below takes descenders. */
 const CAP_ROWS = ROW_DOTS - 1;
 
 /** Text turned into lit dots: drawn on a canvas, then each dot read as on or off. */
