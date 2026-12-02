@@ -29,6 +29,7 @@ import { SemesterSettings } from "../components/SemesterSettings";
 import { SemesterSwitch } from "../components/SemesterSwitch";
 import { ThemeSettings } from "../components/ThemeSettings";
 import { SkySettings } from "../components/SkySettings";
+import { BoardSettings } from "../components/BoardSettings";
 import { WallpaperSettings } from "../components/WallpaperSettings";
 import { applyTheme, findTheme } from "../lib/theme";
 import {
@@ -56,6 +57,7 @@ export type SettingsSection =
   | "photo"
   | "wallpaper"
   | "sky"
+  | "board"
   | "calendar"
   | "sync"
   | "backup"
@@ -197,6 +199,7 @@ export function SettingsPage({ section, onOpenSection, onBack, onNavigateAdd }: 
           status: hasPhoto === null ? undefined : hasPhoto ? "已設定" : "尚未設定",
         },
         { section: "sky", title: "會變的天空", status: settings.sky ? "已開啟" : "未開啟" },
+        { section: "board", title: "下一堂課看板", status: settings.departureBoard === false ? "未開啟" : "已開啟" },
         { section: "wallpaper", title: "課表桌布" },
       ],
     },
@@ -272,6 +275,7 @@ export function SettingsPage({ section, onOpenSection, onBack, onNavigateAdd }: 
           {activeRow.section === "theme" && <ThemeSettings settings={settings} onChange={handleSettingsChange} />}
           {activeRow.section === "photo" && <BackgroundPhotoSettings onChange={setHasPhoto} />}
           {activeRow.section === "sky" && <SkySettings settings={settings} onChange={handleSettingsChange} />}
+          {activeRow.section === "board" && <BoardSettings settings={settings} onChange={handleSettingsChange} />}
           {activeRow.section === "wallpaper" && <WallpaperSettings schedule={schedule} settings={settings} />}
           {activeRow.section === "holidays" && (
             <HolidayEditor

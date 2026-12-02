@@ -29,6 +29,7 @@ import { badgeProgress, reachedLevels } from "../services/achievements/achieveme
 import { recordAchievements, removeAttendance } from "../services/storage/scheduleRepository";
 import { formatDateRange } from "../lib/formatDate";
 import { WeeklyReviewCard } from "../components/WeeklyReviewCard";
+import { DepartureBoard } from "../components/DepartureBoard";
 import { buildWeeklyReview, isWeeklyReviewDay } from "../services/scheduling/weeklyReview";
 import type { Course, PrepItem } from "../schema/course";
 import type { AttendanceStatus, Schedule } from "../schema/schedule";
@@ -479,6 +480,13 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
             </p>
           )}
         </div>
+      ) : next && settings.departureBoard !== false ? (
+        <DepartureBoard
+          occurrence={next}
+          now={now}
+          colorIndex={courseColorIndex(schedule, next.course.id) ?? 0}
+          notes={relevantNotes(next.course, next.startAt)}
+        />
       ) : next ? (
         <div className="rounded-3xl bg-pink p-5 text-ink">
           <p className="text-xs font-black tracking-wide uppercase">

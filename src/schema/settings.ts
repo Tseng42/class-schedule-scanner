@@ -36,6 +36,8 @@ export const appSettingsSchema = z.object({
   weeklyReviewDismissed: z.string().optional(),
   /** 會變的天空 behind the home screen's title. Absent means off. */
   sky: z.boolean().optional(),
+  /** 下一堂課 shown on a dot-matrix board instead of the plain card. Absent means on. */
+  departureBoard: z.boolean().optional(),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
