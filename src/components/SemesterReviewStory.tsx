@@ -5,9 +5,14 @@ import { formatDateRange } from "../lib/formatDate";
 import { formatHours, type SemesterReview } from "../services/scheduling/semesterReview";
 import { BLOCK_COLORS } from "../services/scheduling/weekLayout";
 import { renderReviewCardBlob, shareReviewCard } from "../services/share/reviewCard";
+import type { Skyline } from "../services/skyline/skylineData";
+import { NIGHT_BOTTOM, NIGHT_TOP } from "../services/skyline/skylineCard";
+import { SkylineView } from "./SkylineView";
 
 interface SemesterReviewStoryProps {
   review: SemesterReview;
+  /** 學期天際線 gets a slide of its own once something has been built. */
+  skyline?: Skyline | null;
   onClose: () => void;
 }
 
@@ -54,7 +59,7 @@ const kickerClass = "text-lg font-black";
 const bigClass = "mt-2 text-[clamp(2.5rem,13vw,4.5rem)] leading-none font-black tracking-tight";
 const subClass = "mt-5 text-lg font-bold";
 
-function buildSlides(review: SemesterReview): Slide[] {
+function buildSlides(review: SemesterReview, skyline: Skyline | null | undefined): Slide[] {
   const slides: Slide[] = [];
   const range = `${formatDateRange(review.startKey, review.endKey)} · ${review.weekCount} 週`;
 
@@ -224,6 +229,27 @@ function buildSlides(review: SemesterReview): Slide[] {
     });
   }
 
+  if (skyline && skyline.totalFloors > 0) {
+    slides.push({
+      key: "skyline",
+      content: (
+        <>
+          <p className={kickerClass}>這學期你蓋了</p>
+          <p className={bigClass}>
+            <CountUp value={skyline.totalFloors} /> 層樓
+          </p>
+          <div
+            className="mt-5 h-[min(40vh,20rem)] overflow-hidden rounded-3xl border-2 border-ink"
+            style={{ background: `linear-gradient(${NIGHT_TOP}, ${NIGHT_BOTTOM})` }}
+          >
+            <SkylineView skyline={skyline} />
+          </div>
+          <p className="mt-4 text-sm font-bold opacity-70">一節課一層樓。首頁學期進度卡可以打開整座城市。</p>
+        </>
+      ),
+    });
+  }
+
   if (review.attendance) {
     const { attendedRate, lateCount, perfectCourses, marked } = review.attendance;
     const shownPerfect = perfectCourses.slice(0, 3).join("、");
@@ -324,8 +350,8 @@ function ShareSlide({ review, onRestart, onClose }: { review: SemesterReview; on
 }
 
 /** Story-style semester recap: one big number per screen, tap right for next and left for back. */
-export function SemesterReviewStory({ review, onClose }: SemesterReviewStoryProps) {
-  const [slides] = useState(() => buildSlides(review));
+export function SemesterReviewStory({ review, skyline, onClose }: SemesterReviewStoryProps) {
+  const [slides] = useState(() => buildSlides(review, skyline));
   const [index, setIndex] = useState(0);
   const total = slides.length + 1;
   const isLast = index === total - 1;

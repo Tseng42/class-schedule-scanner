@@ -9,6 +9,8 @@ import { useFocusTimer } from "../hooks/useFocusTimer";
 import { AttendancePrompt } from "../components/AttendancePrompt";
 import { ClassProgressRing } from "../components/ClassProgressRing";
 import { SemesterReviewStory } from "../components/SemesterReviewStory";
+import { SemesterSkyline } from "../components/SemesterSkyline";
+import { buildSkyline, type Skyline } from "../services/skyline/skylineData";
 import { UpcomingEvents } from "../components/UpcomingEvents";
 import { ExamCountdown } from "../components/ExamCountdown";
 import { ExamPrepSheet } from "../components/ExamPrepSheet";
@@ -124,6 +126,9 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   /** The exam whose 複習清單 is open, looked up fresh from `schedule` so edits show at once. */
   const [prepFor, setPrepFor] = useState<{ courseId: string; eventId: string } | null>(null);
   const [openReview, setOpenReview] = useState<SemesterReview | null>(null);
+  const [openSkyline, setOpenSkyline] = useState<Skyline | null>(null);
+  /** The city on the review's own slide, counted when the review opens. */
+  const [reviewSkyline, setReviewSkyline] = useState<Skyline | null>(null);
   const [dismissedNudge, setDismissedNudge] = useState(readDismissedNudge);
   const [weeklyDismissed, setWeeklyDismissed] = useState(() => settings.weeklyReviewDismissed);
   const [focusSetupLengths, setFocusSetupLengths] = useState<FocusLengths | null>(null);
@@ -195,7 +200,19 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const showReview = (event: { currentTarget: HTMLElement }) => {
     if (!review) return;
     window.history.pushState(null, "");
-    expandFrom(expandSourceOf(event.currentTarget), () => setOpenReview(review));
+    const city = buildSkyline(schedule, settings, new Date());
+    expandFrom(expandSourceOf(event.currentTarget), () => {
+      setReviewSkyline(city);
+      setOpenReview(review);
+    });
+  };
+
+  // 學期天際線 is a history entry like the review, built fresh when opened.
+  const showSkyline = (event: { currentTarget: HTMLElement }) => {
+    const city = buildSkyline(schedule, settings, new Date());
+    if (!city) return;
+    window.history.pushState(null, "");
+    expandFrom(expandSourceOf(event.currentTarget), () => setOpenSkyline(city));
   };
   const closeReview = () => window.history.back();
 
@@ -205,6 +222,13 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [openReview]);
+
+  useEffect(() => {
+    if (!openSkyline) return;
+    const handlePopState = (event: PopStateEvent) => collapseBack(() => setOpenSkyline(null), event);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [openSkyline]);
 
   // The full-screen timer is a history entry too: back hides it and the timer keeps going.
   // Opened from the running card, it grows out of it; right after the setup sheet, it just appears.
@@ -570,6 +594,13 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
                   看學期回顧 ›
                 </button>
               )}
+              <button
+                type="button"
+                onClick={showSkyline}
+                className="-mx-1 mt-0.5 block rounded-full px-1 py-1.5 text-xs font-black underline decoration-2 underline-offset-2"
+              >
+                看我的城市 ›
+              </button>
             </div>
           )}
           {showReviewCard && (
@@ -627,7 +658,14 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
       {gardenOpen && (
         <FocusGarden schedule={schedule} currentMonth={dateKey.slice(0, 7)} onClose={() => setGardenOpen(false)} />
       )}
-      {openReview && <SemesterReviewStory review={openReview} onClose={closeReview} />}
+      {openReview && (
+        <SemesterReviewStory
+          review={openReview}
+          skyline={reviewSkyline}
+          onClose={closeReview}
+        />
+      )}
+      {openSkyline && <SemesterSkyline skyline={openSkyline} onClose={() => window.history.back()} />}
       {awards && <AwardCeremony keys={awards} onTaken={takeAwards} />}
     </main>
   );
