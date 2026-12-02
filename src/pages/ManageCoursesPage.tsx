@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LargeTitle } from "../components/LargeTitle";
 import { DAY_OF_WEEK_LABELS, type Course } from "../schema/course";
 import {
@@ -15,6 +15,9 @@ import { CourseExtras } from "../components/CourseExtras";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { loadSettings, saveSettings } from "../services/storage/settingsRepository";
 import { CreditSummary } from "../components/CreditSummary";
+import { SemesterPassport } from "../components/SemesterPassport";
+import { buildPassport, type Passport } from "../services/passport/passportData";
+import { collapseBack, expandFrom, expandSourceOf } from "../lib/expandTransition";
 import { GradePanel } from "../components/GradePanel";
 import { DEFAULT_PASSING_SCORE, type AppSettings } from "../schema/settings";
 import { summarizeAttendance, type AttendanceSummary } from "../services/scheduling/attendance";
@@ -63,6 +66,22 @@ export function ManageCoursesPage({ onAddCourse, onNavigateUpload }: ManageCours
   );
   // Focus time is logged on the home page too, so the same snapshot is current.
   const [focusByCourse] = useState(() => focusMinutesByCourse(focusSessionsBetween(attendanceContext.schedule)));
+  const [openPassport, setOpenPassport] = useState<{ passport: Passport; courseId: string } | null>(null);
+
+  // The passport opens at this course's page; like the home page's full-screen views, back closes it.
+  const showPassport = (courseId: string, source: HTMLElement) => {
+    const passport = buildPassport({ ...attendanceContext.schedule, courses }, attendanceContext.settings, new Date());
+    if (!passport) return;
+    window.history.pushState(null, "");
+    expandFrom(expandSourceOf(source), () => setOpenPassport({ passport, courseId }));
+  };
+
+  useEffect(() => {
+    if (!openPassport) return;
+    const handlePopState = (event: PopStateEvent) => collapseBack(() => setOpenPassport(null), event);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [openPassport]);
   const [creditSettings, setCreditSettings] = useState(() => loadSettings());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<CourseDraft | null>(null);
@@ -273,6 +292,13 @@ export function ManageCoursesPage({ onAddCourse, onNavigateUpload }: ManageCours
                     專注 · <span className="font-bold">共 {formatFocusTime(focusByCourse.get(course.id)!)}</span>
                   </p>
                 )}
+                <button
+                  type="button"
+                  onClick={(event) => showPassport(course.id, event.currentTarget)}
+                  className="-mx-1 mt-1 rounded-full px-1 py-1 text-xs font-black text-ink underline decoration-2 underline-offset-2 dark:text-white"
+                >
+                  看護照這一頁 ›
+                </button>
               </div>
               <GradePanel
                 course={course}
@@ -285,6 +311,14 @@ export function ManageCoursesPage({ onAddCourse, onNavigateUpload }: ManageCours
           );
         })}
       </div>
+
+      {openPassport && (
+        <SemesterPassport
+          passport={openPassport.passport}
+          courseId={openPassport.courseId}
+          onClose={() => window.history.back()}
+        />
+      )}
 
       {pendingDeleteId && (
         <ConfirmDialog

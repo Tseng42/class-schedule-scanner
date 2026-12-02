@@ -10,6 +10,8 @@ import { AttendancePrompt } from "../components/AttendancePrompt";
 import { ClassProgressRing } from "../components/ClassProgressRing";
 import { SemesterReviewStory } from "../components/SemesterReviewStory";
 import { SemesterSkyline } from "../components/SemesterSkyline";
+import { SemesterPassport } from "../components/SemesterPassport";
+import { buildPassport, type Passport } from "../services/passport/passportData";
 import { buildSkyline, type Skyline } from "../services/skyline/skylineData";
 import { UpcomingEvents } from "../components/UpcomingEvents";
 import { ExamCountdown } from "../components/ExamCountdown";
@@ -127,6 +129,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const [prepFor, setPrepFor] = useState<{ courseId: string; eventId: string } | null>(null);
   const [openReview, setOpenReview] = useState<SemesterReview | null>(null);
   const [openSkyline, setOpenSkyline] = useState<Skyline | null>(null);
+  const [openPassport, setOpenPassport] = useState<Passport | null>(null);
   /** The city on the review's own slide, counted when the review opens. */
   const [reviewSkyline, setReviewSkyline] = useState<Skyline | null>(null);
   const [dismissedNudge, setDismissedNudge] = useState(readDismissedNudge);
@@ -214,6 +217,13 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     window.history.pushState(null, "");
     expandFrom(expandSourceOf(event.currentTarget), () => setOpenSkyline(city));
   };
+  // 學期護照 the same way.
+  const showPassport = (event: { currentTarget: HTMLElement }) => {
+    const passport = buildPassport(schedule, settings, new Date());
+    if (!passport) return;
+    window.history.pushState(null, "");
+    expandFrom(expandSourceOf(event.currentTarget), () => setOpenPassport(passport));
+  };
   const closeReview = () => window.history.back();
 
   useEffect(() => {
@@ -229,6 +239,13 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [openSkyline]);
+
+  useEffect(() => {
+    if (!openPassport) return;
+    const handlePopState = (event: PopStateEvent) => collapseBack(() => setOpenPassport(null), event);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [openPassport]);
 
   // The full-screen timer is a history entry too: back hides it and the timer keeps going.
   // Opened from the running card, it grows out of it; right after the setup sheet, it just appears.
@@ -601,6 +618,13 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
               >
                 看我的城市 ›
               </button>
+              <button
+                type="button"
+                onClick={showPassport}
+                className="-mx-1 mt-0.5 block rounded-full px-1 py-1.5 text-xs font-black underline decoration-2 underline-offset-2"
+              >
+                看我的護照 ›
+              </button>
             </div>
           )}
           {showReviewCard && (
@@ -666,6 +690,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         />
       )}
       {openSkyline && <SemesterSkyline skyline={openSkyline} onClose={() => window.history.back()} />}
+      {openPassport && <SemesterPassport passport={openPassport} onClose={() => window.history.back()} />}
       {awards && <AwardCeremony keys={awards} onTaken={takeAwards} />}
     </main>
   );
