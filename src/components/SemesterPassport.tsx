@@ -11,17 +11,20 @@ import {
 } from "../services/passport/passportData";
 import { parseDateKey } from "../services/scheduling/dateKey";
 import { mondayOf } from "../services/scheduling/weekLayout";
+import type { Skyline } from "../services/skyline/skylineData";
+import { drawFlatCity } from "../services/skyline/skylineCard";
+import { SkylineScene } from "../services/skyline/skylineScene";
 
 interface SemesterPassportProps {
   passport: Passport;
   /** Open at this course's page instead of the cover. */
   courseId?: string;
+  /** The semester city, cut out and pasted on the cover. */
+  skyline?: Skyline | null;
   onClose: () => void;
 }
 
 const PAPER = "#f5efe0";
-const COVER = "#1f3a34";
-const GOLD = "#d9bb6a";
 
 /** Steady 0–1 from a string, so a stamp lands the same way every time. */
 function hash(text: string, salt: number): number {
@@ -273,30 +276,227 @@ function scatter(page: PassportPage) {
   return { height, items };
 }
 
-function Cover({ passport }: { passport: Passport }) {
+const SCRIBBLE = '"Scribble", "Segoe Print", "Bradley Hand", cursive';
+const COLLAGE_RED = "#c8352e";
+const COLLAGE_PAPER = "#e9e6df";
+/** Paper grain, drawn once as a tiny SVG noise tile. */
+const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.28  0 0 0 0 0.25  0 0 0 0.18 0"/></filter><rect width="160" height="160" filter="url(#g)"/></svg>',
+)}")`;
+
+/** A torn-paper outline as a clip-path, jagged on the sides given (in % of the piece's size). */
+function tornClip(seed: string, edges: { top?: number; right?: number; bottom?: number; left?: number }): string {
+  const steps = 24;
+  const points: string[] = [];
+  const jag = (side: number, index: number, depth = 0) => (depth ? hash(seed, side * 100 + index) * depth : 0);
+  for (let i = 0; i <= steps; i++) points.push(`${(i / steps) * 100}% ${jag(1, i, edges.top)}%`);
+  for (let i = 1; i <= steps; i++) points.push(`${100 - jag(2, i, edges.right)}% ${(i / steps) * 100}%`);
+  for (let i = 1; i <= steps; i++) points.push(`${100 - (i / steps) * 100}% ${100 - jag(3, i, edges.bottom)}%`);
+  for (let i = 1; i < steps; i++) points.push(`${jag(4, i, edges.left)}% ${100 - (i / steps) * 100}%`);
+  return `polygon(${points.join(", ")})`;
+}
+
+/** The semester city by day as a cut-out picture with a clear sky; the flat drawing where WebGL is missing. */
+function useCitySnapshot(skyline: Skyline | null | undefined): string | null {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!skyline || skyline.totalFloors === 0) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 540;
+    const colors = accentHex();
+    const scene = SkylineScene.create(canvas, true);
+    if (scene) {
+      scene.setLight({ elevation: 45, isDay: true, progress: 0.35, rising: true });
+      scene.setCity(skyline, colors);
+      scene.render(10, 0);
+      setSrc(canvas.toDataURL());
+      scene.dispose();
+      canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+      return;
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    drawFlatCity(ctx, skyline, colors, 20, 20, 680, 500);
+    setSrc(canvas.toDataURL());
+  }, [skyline]);
+  return src;
+}
+
+/** A red-pen arrow, drawn as one loose stroke with a two-line head. */
+function PenArrow({
+  d,
+  head,
+  className,
+  style,
+}: {
+  d: string;
+  head: string;
+  className: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <svg viewBox="0 0 100 100" className={`pointer-events-none absolute overflow-visible ${className}`} style={style}>
+      <path d={d} fill="none" stroke={COLLAGE_RED} strokeWidth="3" strokeLinecap="round" />
+      <path d={head} fill="none" stroke={COLLAGE_RED} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * The cover as a paper collage: torn grey paper, a big red circle, and cut-outs of this semester's own
+ * things (the city by day, the latest ticket, a few postmarks) with red-pen notes on top.
+ */
+function Cover({ passport, skyline, colors }: { passport: Passport; skyline?: Skyline | null; colors: string[] }) {
+  const city = useCitySnapshot(skyline);
+  // The newest stamps from different courses, for the postmarks pasted on the cover.
+  const recent = passport.pages
+    .filter((page) => page.stamps.length > 0)
+    .map((page) => ({ page, stamp: page.stamps[page.stamps.length - 1] }))
+    .sort((a, b) => `${b.stamp.dateKey}${b.stamp.startTime}`.localeCompare(`${a.stamp.dateKey}${a.stamp.startTime}`));
+  const latest = recent[0];
+  const firstMonday = mondayOf(parseDateKey(passport.startKey)).getTime();
+  const weekOf = (dateKey: string) => Math.floor((parseDateKey(dateKey).getTime() - firstMonday) / (7 * 86400000)) + 1;
+  const hours = Math.round(passport.totalMinutes / 60);
+  const pasted: CSSProperties[] = [
+    { right: "3%", top: "29%", width: "27%", aspectRatio: "1" },
+    { left: "3%", top: "60%", width: "25%", aspectRatio: "1" },
+    { left: "8%", top: "31%", width: "21%", aspectRatio: "1" },
+  ];
+
   return (
     <div
-      className="flex h-full flex-col items-center justify-center rounded-[1.75rem] px-6 text-center"
-      style={{ background: COVER, color: GOLD, boxShadow: "inset 0 0 0 2px rgb(217 187 106 / 0.35)" }}
+      className="relative h-full overflow-hidden rounded-[1.75rem] text-[#2b2b2b]"
+      style={{ background: COLLAGE_PAPER, backgroundImage: GRAIN }}
     >
-      <svg viewBox="0 0 80 80" className="size-24" aria-hidden="true">
-        <circle cx="40" cy="40" r="36" fill="none" stroke={GOLD} strokeWidth="2.5" />
-        <circle cx="40" cy="40" r="30" fill="none" stroke={GOLD} strokeWidth="1" strokeDasharray="2 3" />
-        <path d="M22 34 L40 26 L58 34 L40 42 Z" fill="none" stroke={GOLD} strokeWidth="2.5" strokeLinejoin="round" />
-        <path d="M29 38 V48 C29 52 51 52 51 48 V38" fill="none" stroke={GOLD} strokeWidth="2.5" />
-        <path d="M58 34 V46" stroke={GOLD} strokeWidth="2.5" strokeLinecap="round" />
+      {/* Newspaper and graph-paper scraps along the top. */}
+      <div
+        aria-hidden="true"
+        className="absolute top-0 -left-[2%] h-[8%] w-[58%] opacity-70"
+        style={{
+          background: "#d3d0c8",
+          backgroundImage:
+            "repeating-linear-gradient(transparent 0 5px, rgb(60 60 60 / 0.28) 5px 6px), linear-gradient(90deg, transparent 48%, rgb(60 60 60 / 0.2) 48% 49%, transparent 49%)",
+          clipPath: tornClip("news", { bottom: 22, right: 4 }),
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute top-0 right-0 h-[6%] w-[46%] opacity-60"
+        style={{
+          background: "#f2f0ea",
+          backgroundImage:
+            "linear-gradient(rgb(90 90 90 / 0.25) 1px, transparent 1px), linear-gradient(90deg, rgb(90 90 90 / 0.25) 1px, transparent 1px)",
+          backgroundSize: "9px 9px",
+          clipPath: tornClip("grid", { bottom: 26, left: 5 }),
+        }}
+      />
+
+      {/* Title on a torn white strip, circled in pen, with red notes. */}
+      <p
+        className="absolute top-[9.5%] left-[9%] -rotate-3 text-xl font-bold"
+        style={{ fontFamily: SCRIBBLE, color: COLLAGE_RED }}
+      >
+        my semester in stamps
+      </p>
+      <div
+        className="absolute top-[14%] left-[5%] w-[78%] -rotate-2 bg-[#f8f7f3] px-[8%] py-2.5 shadow-[0_2px_4px_rgb(0_0_0/0.15)]"
+        style={{ clipPath: tornClip("title", { left: 6, right: 6, top: 6, bottom: 6 }) }}
+      >
+        <h3 className="text-4xl font-black tracking-[0.12em] text-[#3a3a3a]">學期護照</h3>
+      </div>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 200 90"
+        className="pointer-events-none absolute top-[11%] left-[38%] w-[58%] overflow-visible"
+      >
+        <path
+          d="M30 52 C 20 20, 150 8, 185 30 C 205 48, 170 78, 95 80 C 40 82, 8 66, 22 40 C 30 26, 60 16, 92 14"
+          fill="none"
+          stroke="#1f1f1f"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
       </svg>
-      <h3 className="mt-6 text-4xl font-black tracking-[0.2em]">學期護照</h3>
-      <p className="mt-2 text-sm tracking-[0.3em]" style={{ fontFamily: '"Ticket", sans-serif', fontStyle: "italic" }}>
-        SEMESTER PASSPORT
+      <p
+        className="absolute top-[24%] right-[7%] rotate-[-4deg] text-2xl font-bold"
+        style={{ fontFamily: SCRIBBLE, color: COLLAGE_RED }}
+      >
+        Semester Passport
       </p>
-      <div className="my-6 h-px w-24" style={{ background: GOLD, opacity: 0.5 }} />
-      <p className="text-sm font-bold opacity-80">{formatDateRange(passport.startKey, passport.endKey)}</p>
-      <p className="mt-3 text-lg font-black">
-        {passport.totalStamps} 個章 · {formatClassTime(passport.totalMinutes)}
+
+      {/* The red circle with the city cut out in front of it. */}
+      <div
+        aria-hidden="true"
+        className="absolute top-[34%] left-1/2 aspect-square w-[70%] -translate-x-1/2 rounded-full"
+        style={{ background: COLLAGE_RED, backgroundImage: GRAIN }}
+      />
+      {city && (
+        <img
+          src={city}
+          alt=""
+          className="absolute top-[37%] left-1/2 w-[104%] max-w-none -translate-x-1/2"
+          style={{ filter: "grayscale(0.75) contrast(1.08) drop-shadow(0 8px 6px rgb(0 0 0 / 0.28))" }}
+        />
+      )}
+
+      {recent.slice(0, 3).map(({ page, stamp }, index) => (
+        <Postmark
+          key={page.courseId}
+          stamp={stamp}
+          page={page}
+          courseInk={inkOf(colors[page.colorIndex] ?? colors[0])}
+          week={weekOf(stamp.dateKey)}
+          fresh={false}
+          style={pasted[index]}
+        />
+      ))}
+
+      {latest && (
+        <div
+          className="absolute right-[4%] bottom-[17%] w-[46%] rotate-[5deg]"
+          style={{ filter: "drop-shadow(0 6px 6px rgb(0 0 0 / 0.3))" }}
+        >
+          <div
+            className="rounded-xl bg-[#151515] px-3 py-2.5 text-white"
+            style={{ clipPath: tornClip("ticket", { left: 3 }) }}
+          >
+            <p className="ticket-label text-[0.6rem] text-white/60">BOARDING PASS</p>
+            <p className="mt-1 truncate text-base font-black">{latest.page.name}</p>
+            <p className="ticket-latin mt-0.5 text-xs text-white/75">
+              {latest.stamp.dateKey.replaceAll("-", ".")} · {latest.stamp.startTime}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Red-pen notes with arrows to what they count. */}
+      <p
+        className="absolute bottom-[17%] left-[6%] rotate-[-6deg] text-3xl leading-none font-bold"
+        style={{ fontFamily: SCRIBBLE, color: COLLAGE_RED }}
+      >
+        {passport.totalStamps} stamps!
       </p>
-      <p className="mt-1 text-sm font-bold opacity-80">{passport.pages.length} 門課,一門一頁</p>
-      <p className="mt-10 text-xs font-bold opacity-60">往左滑翻頁</p>
+      <PenArrow
+        className="bottom-[22%] left-[22%] w-[12%]"
+        d="M10 90 C 0 60, 20 30, 60 12"
+        head="M44 6 L 62 11 L 52 26"
+      />
+      <p
+        className="absolute bottom-[9%] left-[8%] rotate-[-3deg] text-2xl leading-none font-bold"
+        style={{ fontFamily: SCRIBBLE, color: COLLAGE_RED }}
+      >
+        {hours} hrs of class
+      </p>
+      <PenArrow
+        className="bottom-[9.5%] left-[50%] w-[10%]"
+        d="M0 70 C 30 80, 70 60, 92 20"
+        head="M76 24 L 93 18 L 96 36"
+      />
+
+      <p className="absolute inset-x-0 bottom-[3%] text-center text-xs font-bold text-[#555]">
+        {formatDateRange(passport.startKey, passport.endKey)} · {passport.pages.length} 門課 · 往左滑翻頁
+      </p>
     </div>
   );
 }
@@ -381,7 +581,7 @@ function CoursePage({
 }
 
 /** 學期護照, full screen: a cover, then a page per course stamped for every class attended. */
-export function SemesterPassport({ passport, courseId, onClose }: SemesterPassportProps) {
+export function SemesterPassport({ passport, courseId, skyline, onClose }: SemesterPassportProps) {
   const colors = useMemo(() => accentHex(), []);
   const startPage = Math.max(0, passport.pages.findIndex((page) => page.courseId === courseId) + 1);
   const [current, setCurrent] = useState(startPage);
@@ -460,7 +660,7 @@ export function SemesterPassport({ passport, courseId, onClose }: SemesterPasspo
         className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
       >
         <section aria-label="封面" className="w-full shrink-0 snap-center px-5">
-          <Cover passport={passport} />
+          <Cover passport={passport} skyline={skyline} colors={colors} />
         </section>
         {passport.pages.map((page, index) => (
           <section key={page.courseId} aria-label={page.name} className="w-full shrink-0 snap-center px-5">

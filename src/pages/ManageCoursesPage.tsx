@@ -17,6 +17,7 @@ import { loadSettings, saveSettings } from "../services/storage/settingsReposito
 import { CreditSummary } from "../components/CreditSummary";
 import { SemesterPassport } from "../components/SemesterPassport";
 import { buildPassport, type Passport } from "../services/passport/passportData";
+import { buildSkyline, type Skyline } from "../services/skyline/skylineData";
 import { collapseBack, expandFrom, expandSourceOf } from "../lib/expandTransition";
 import { GradePanel } from "../components/GradePanel";
 import { DEFAULT_PASSING_SCORE, type AppSettings } from "../schema/settings";
@@ -66,14 +67,15 @@ export function ManageCoursesPage({ onAddCourse, onNavigateUpload }: ManageCours
   );
   // Focus time is logged on the home page too, so the same snapshot is current.
   const [focusByCourse] = useState(() => focusMinutesByCourse(focusSessionsBetween(attendanceContext.schedule)));
-  const [openPassport, setOpenPassport] = useState<{ passport: Passport; courseId: string } | null>(null);
+  const [openPassport, setOpenPassport] = useState<{ passport: Passport; courseId: string; skyline: Skyline | null } | null>(null);
 
   // The passport opens at this course's page; like the home page's full-screen views, back closes it.
   const showPassport = (courseId: string, source: HTMLElement) => {
     const passport = buildPassport({ ...attendanceContext.schedule, courses }, attendanceContext.settings, new Date());
     if (!passport) return;
     window.history.pushState(null, "");
-    expandFrom(expandSourceOf(source), () => setOpenPassport({ passport, courseId }));
+    const skyline = buildSkyline({ ...attendanceContext.schedule, courses }, attendanceContext.settings, new Date());
+    expandFrom(expandSourceOf(source), () => setOpenPassport({ passport, courseId, skyline }));
   };
 
   useEffect(() => {
@@ -316,6 +318,7 @@ export function ManageCoursesPage({ onAddCourse, onNavigateUpload }: ManageCours
         <SemesterPassport
           passport={openPassport.passport}
           courseId={openPassport.courseId}
+          skyline={openPassport.skyline}
           onClose={() => window.history.back()}
         />
       )}

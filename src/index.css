@@ -787,3 +787,11 @@ button.rounded-full.active\:scale-95:not(:disabled):active {
     transform: scale(1);
   }
 }
+
+/* 學期護照 cover: red-pen notes in Caveat (Latin and digits only; OFL, see public/licenses/caveat-OFL.txt). */
+@font-face {
+  font-family: "Scribble";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/caveat/files/caveat-latin-700-normal.woff2") format("woff2");
+}

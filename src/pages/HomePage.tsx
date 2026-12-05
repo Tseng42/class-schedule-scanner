@@ -129,7 +129,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const [prepFor, setPrepFor] = useState<{ courseId: string; eventId: string } | null>(null);
   const [openReview, setOpenReview] = useState<SemesterReview | null>(null);
   const [openSkyline, setOpenSkyline] = useState<Skyline | null>(null);
-  const [openPassport, setOpenPassport] = useState<Passport | null>(null);
+  const [openPassport, setOpenPassport] = useState<{ passport: Passport; skyline: Skyline | null } | null>(null);
   /** The city on the review's own slide, counted when the review opens. */
   const [reviewSkyline, setReviewSkyline] = useState<Skyline | null>(null);
   const [dismissedNudge, setDismissedNudge] = useState(readDismissedNudge);
@@ -222,7 +222,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     const passport = buildPassport(schedule, settings, new Date());
     if (!passport) return;
     window.history.pushState(null, "");
-    expandFrom(expandSourceOf(event.currentTarget), () => setOpenPassport(passport));
+    const city = buildSkyline(schedule, settings, new Date());
+    expandFrom(expandSourceOf(event.currentTarget), () => setOpenPassport({ passport, skyline: city }));
   };
   const closeReview = () => window.history.back();
 
@@ -690,7 +691,11 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         />
       )}
       {openSkyline && <SemesterSkyline skyline={openSkyline} onClose={() => window.history.back()} />}
-      {openPassport && <SemesterPassport passport={openPassport} onClose={() => window.history.back()} />}
+      {openPassport && <SemesterPassport
+          passport={openPassport.passport}
+          skyline={openPassport.skyline}
+          onClose={() => window.history.back()}
+        />}
       {awards && <AwardCeremony keys={awards} onTaken={takeAwards} />}
     </main>
   );
