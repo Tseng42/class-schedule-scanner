@@ -25,6 +25,7 @@ import { FocusSetupSheet } from "../components/FocusSetupSheet";
 import { FocusTimerOverlay } from "../components/FocusTimerOverlay";
 import { WeeklyTimetable } from "../components/WeeklyTimetable";
 import { RollingNumber } from "../components/RollingNumber";
+import { EntryCard } from "../components/EntryCard";
 import { StreakFlame } from "../components/StreakFlame";
 import { burstConfetti } from "../lib/confetti";
 import { AwardCeremony } from "../components/AwardCeremony";
@@ -405,7 +406,6 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     : null;
 
   const showNudge = hasReview && isReviewSeason(settings, now) && dismissedNudge !== settings.semesterEndDate;
-  const showReviewCard = hasReview && semester?.kind !== "during";
   const weeklyReview = isWeeklyReviewDay(now) ? weeklyReviewOfDay : null;
   const showWeekly = weeklyReview !== null && weeklyDismissed !== weeklyReview.weekKey;
 
@@ -581,7 +581,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         onMarkAttendance={handleMark}
       />
 
-      {(semester || holiday || showReviewCard) && (
+      {(semester || holiday) && (
         <div className="flex gap-3">
           {semester?.kind === "before" && (
             <div className={stripCardClass}>
@@ -592,7 +592,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
             </div>
           )}
           {semester?.kind === "during" && (
-            <div data-expand-source className={stripCardClass}>
+            <div className={stripCardClass}>
               <p className={stripLabelClass}>學期進度</p>
               <p className="mt-1 text-lg font-black">
                 第 {semester.week} 週
@@ -611,36 +611,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
                   />
                 </div>
               )}
-              {hasReview && (
-                <button
-                  type="button"
-                  onClick={showReview}
-                  className="-mx-1 mt-1.5 rounded-full px-1 py-1.5 text-xs font-black underline decoration-2 underline-offset-2"
-                >
-                  看學期回顧 ›
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={showSkyline}
-                className="-mx-1 mt-0.5 block rounded-full px-1 py-1.5 text-xs font-black underline decoration-2 underline-offset-2"
-              >
-                看我的城市 ›
-              </button>
-              <button
-                type="button"
-                onClick={showPassport}
-                className="-mx-1 mt-0.5 block rounded-full px-1 py-1.5 text-xs font-black underline decoration-2 underline-offset-2"
-              >
-                看我的護照 ›
-              </button>
             </div>
-          )}
-          {showReviewCard && (
-            <button type="button" onClick={showReview} className={`${stripCardClass} text-left`}>
-              <p className={stripLabelClass}>學期回顧</p>
-              <p className="mt-1 text-lg font-black">點開看看 ›</p>
-            </button>
           )}
           {holiday && (
             <div className={stripCardClass}>
@@ -659,6 +630,18 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
       )}
 
       {!focus.run && focusCard}
+
+      {(hasReview || semester?.kind === "during") && (
+        <div className="flex flex-col gap-3">
+          {hasReview && <EntryCard title="學期回顧" description="這學期上了哪些課、去了幾堂" onOpen={showReview} />}
+          {semester?.kind === "during" && (
+            <>
+              <EntryCard title="我的城市" description="每堂有到的課,都會蓋起一層樓" onOpen={showSkyline} />
+              <EntryCard title="我的護照" description="每堂有到的課,都會蓋一個章" onOpen={showPassport} />
+            </>
+          )}
+        </div>
+      )}
 
       {prepCourse && prepExam && (
         <ExamPrepSheet
