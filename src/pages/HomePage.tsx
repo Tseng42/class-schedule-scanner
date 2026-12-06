@@ -25,11 +25,13 @@ import { FocusSetupSheet } from "../components/FocusSetupSheet";
 import { FocusTimerOverlay } from "../components/FocusTimerOverlay";
 import { WeeklyTimetable } from "../components/WeeklyTimetable";
 import { RollingNumber } from "../components/RollingNumber";
+import { StreakFlame } from "../components/StreakFlame";
 import { burstConfetti } from "../lib/confetti";
 import { AwardCeremony } from "../components/AwardCeremony";
 import { useStampedTickets } from "../hooks/useStampedTickets";
 import { useAwardQueue } from "../hooks/useAwardQueue";
 import { badgeProgress, reachedLevels } from "../services/achievements/achievements";
+import { classStreak } from "../services/achievements/classStreak";
 import { recordAchievements, removeAttendance } from "../services/storage/scheduleRepository";
 import { formatDateRange } from "../lib/formatDate";
 import { WeeklyReviewCard } from "../components/WeeklyReviewCard";
@@ -161,6 +163,9 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     [schedule, settings, minute],
   );
   const dateKey = toDateKey(now);
+
+  // 出席連勝: counted again whenever a class is marked or ends.
+  const streak = useMemo(() => classStreak(schedule, settings, new Date(minute * 60000)), [schedule, settings, minute]);
 
   // 成就徽章: recounted when anything is marked or checked off, and once a day.
   const reached = useMemo(
@@ -491,6 +496,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         error={attendanceError}
       />
 
+      <div className="relative">
+        <StreakFlame streak={streak} className="absolute -top-3 right-4 z-10" />
       {current ? (
         <div className="flex items-start justify-between gap-4 rounded-3xl bg-lime p-5 text-ink">
           <div className="min-w-0">
@@ -551,6 +558,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
           接下來一週沒有課了
         </div>
       )}
+      </div>
 
       {/* While a timer runs it sits up here, so the time left is in view; otherwise it waits at the bottom. */}
       {focus.run && focusCard}
