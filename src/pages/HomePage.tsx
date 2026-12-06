@@ -29,7 +29,7 @@ import { EntryCard } from "../components/EntryCard";
 import { MusicBox } from "../components/MusicBox";
 import { buildScore, type MusicScore } from "../services/musicBox/musicBox";
 import { StreakFlame } from "../components/StreakFlame";
-import { burstConfetti } from "../lib/confetti";
+import { launchFireworks } from "../lib/fireworks";
 import { AwardCeremony } from "../components/AwardCeremony";
 import { useStampedTickets } from "../hooks/useStampedTickets";
 import { useAwardQueue } from "../hooks/useAwardQueue";
@@ -156,7 +156,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   useEffect(() => {
     if (!justEndedKey || celebratedClasses.has(justEndedKey)) return;
     celebratedClasses.add(justEndedKey);
-    burstConfetti();
+    launchFireworks();
   }, [justEndedKey]);
 
   // Scanning the whole semester is cheap but not free, and `now` ticks every second near the end of a class.
