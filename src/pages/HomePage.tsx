@@ -33,13 +33,15 @@ import { useStampedTickets } from "../hooks/useStampedTickets";
 import { useAwardQueue } from "../hooks/useAwardQueue";
 import { badgeProgress, reachedLevels } from "../services/achievements/achievements";
 import { classStreak } from "../services/achievements/classStreak";
-import { recordAchievements, removeAttendance } from "../services/storage/scheduleRepository";
+import { recordAchievements, removeAttendance, setMood } from "../services/storage/scheduleRepository";
+import { buildMoodJournal, type MoodJournal } from "../services/mood/moodJournal";
+import { MoodJournalView } from "../components/MoodJournalView";
 import { formatDateRange } from "../lib/formatDate";
 import { WeeklyReviewCard } from "../components/WeeklyReviewCard";
 import { DepartureBoard } from "../components/DepartureBoard";
 import { buildWeeklyReview, isWeeklyReviewDay } from "../services/scheduling/weeklyReview";
 import type { Course, PrepItem } from "../schema/course";
-import type { AttendanceStatus, Schedule } from "../schema/schedule";
+import type { AttendanceStatus, Mood, Schedule } from "../schema/schedule";
 import type { AppSettings } from "../schema/settings";
 import { getExamCountdown, getHomeEvents, type ScheduledEvent } from "../services/scheduling/events";
 import { toDateKey } from "../services/scheduling/dateKey";
@@ -132,6 +134,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const [prepFor, setPrepFor] = useState<{ courseId: string; eventId: string } | null>(null);
   const [openReview, setOpenReview] = useState<SemesterReview | null>(null);
   const [openSkyline, setOpenSkyline] = useState<Skyline | null>(null);
+  const [openMoods, setOpenMoods] = useState<MoodJournal | null>(null);
   const [openPassport, setOpenPassport] = useState<{ passport: Passport; skyline: Skyline | null } | null>(null);
   /** The city on the review's own slide, counted when the review opens. */
   const [reviewSkyline, setReviewSkyline] = useState<Skyline | null>(null);
@@ -231,7 +234,20 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     const city = buildSkyline(schedule, settings, new Date());
     expandFrom(expandSourceOf(event.currentTarget), () => setOpenPassport({ passport, skyline: city }));
   };
+  // 心情記錄, a history entry like the city.
+  const showMoods = (event: { currentTarget: HTMLElement }) => {
+    const journal = buildMoodJournal(schedule);
+    window.history.pushState(null, "");
+    expandFrom(expandSourceOf(event.currentTarget), () => setOpenMoods(journal));
+  };
   const closeReview = () => window.history.back();
+
+  useEffect(() => {
+    if (!openMoods) return;
+    const handlePopState = (event: PopStateEvent) => collapseBack(() => setOpenMoods(null), event);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [openMoods]);
 
   useEffect(() => {
     if (!openReview) return;
@@ -355,6 +371,15 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     const saved = handleMark(occurrence, status);
     if (!saved) dropStamp(attendanceKey(occurrence));
     return saved;
+  };
+
+  const handleMood = (key: string, mood: Mood) => {
+    try {
+      setSchedule(setMood(key, mood));
+      setAttendanceError(null);
+    } catch (error) {
+      setAttendanceError(error instanceof Error ? error.message : "儲存失敗");
+    }
   };
 
   const handleTicketUndo = (key: string) => {
@@ -493,6 +518,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         now={now}
         onMark={handleTicketMark}
         onUndo={handleTicketUndo}
+        moods={schedule.moods}
+        onMood={handleMood}
         error={attendanceError}
       />
 
@@ -579,6 +606,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
         settings={settings}
         attendance={schedule.attendance}
         onMarkAttendance={handleMark}
+        moods={schedule.moods}
+        onMood={handleMood}
       />
 
       {(semester || holiday) && (
@@ -638,6 +667,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
             <>
               <EntryCard title="我的城市" description="每堂有到的課,都會蓋起一層樓" onOpen={showSkyline} />
               <EntryCard title="我的護照" description="每堂有到的課,都會蓋一個章" onOpen={showPassport} />
+              <EntryCard title="心情記錄" description="點名時選的心情,看每門課的變化" onOpen={showMoods} />
             </>
           )}
         </div>
@@ -681,6 +711,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
           onClose={closeReview}
         />
       )}
+      {openMoods && <MoodJournalView journal={openMoods} onClose={() => window.history.back()} />}
       {openSkyline && <SemesterSkyline skyline={openSkyline} onClose={() => window.history.back()} />}
       {openPassport && <SemesterPassport
           passport={openPassport.passport}

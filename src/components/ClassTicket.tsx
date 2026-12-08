@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import type { AttendanceStatus } from "../schema/schedule";
+import type { AttendanceStatus, Mood } from "../schema/schedule";
 import { ATTENDANCE_LABELS, describeMeeting } from "../services/scheduling/attendance";
 import type { CourseOccurrence } from "../services/scheduling/nextClass";
 import { tapHaptic } from "../lib/haptics";
 import { AttendanceButtons } from "./AttendanceButtons";
+import { MoodPicker } from "./MoodFace";
+import { asksMood } from "../services/mood/moodJournal";
+import { stampSeconds } from "../hooks/useStampedTickets";
 
 interface ClassTicketProps {
   occurrence: CourseOccurrence;
@@ -15,6 +18,10 @@ interface ClassTicketProps {
   /** Returns whether it was saved. */
   onMark: (status: AttendanceStatus) => boolean;
   onUndo: () => void;
+  /** The mood picked for it, if any. */
+  mood?: Mood;
+  /** 心情點名: offered under the ticket while it's stamped as attended. */
+  onMood?: (mood: Mood) => void;
 }
 
 /** Px the finger travels from the paper going taut to the stub coming off. */
@@ -79,7 +86,7 @@ function Printed({ text }: { text: string }) {
 }
 
 /** One ended class as a boarding pass: tearing off the stub (or tapping it) marks 有到. */
-export function ClassTicket({ occurrence, now, colorIndex, stamp, onMark, onUndo }: ClassTicketProps) {
+export function ClassTicket({ occurrence, now, colorIndex, stamp, onMark, onUndo, mood, onMood }: ClassTicketProps) {
   const { course } = occurrence;
   const when = describeMeeting(occurrence, now);
   const splitAt = when.lastIndexOf(" ");
@@ -267,9 +274,16 @@ export function ClassTicket({ occurrence, now, colorIndex, stamp, onMark, onUndo
         </div>
       </div>
       <p role="status" className="sr-only">
-        {stamp ? `${course.name} 已記為${ATTENDANCE_LABELS[stamp]},5 秒內可以復原` : ""}
+        {stamp ? `${course.name} 已記為${ATTENDANCE_LABELS[stamp]},${stampSeconds(stamp)} 秒內可以復原` : ""}
       </p>
-      {/* Keeps its room once stamped, so the next ticket doesn't jump under the finger. */}
+      {stamp && onMood && asksMood(stamp) ? (
+        // Same height as the 其他 row it takes the place of, so nothing below moves.
+        <div className="mt-1 flex items-center justify-end gap-2">
+          <span className="text-xs font-black text-ink/70 dark:text-white/70">心情如何?</span>
+          <MoodPicker label={`${course.name} ${when} 心情`} selected={mood} onSelect={onMood} />
+        </div>
+      ) : (
+      // Keeps its room once stamped, so the next ticket doesn't jump under the finger.
       <div className={`mt-1 flex flex-col items-end ${stamp ? "invisible" : ""}`}>
         <button
           type="button"
@@ -290,6 +304,7 @@ export function ClassTicket({ occurrence, now, colorIndex, stamp, onMark, onUndo
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

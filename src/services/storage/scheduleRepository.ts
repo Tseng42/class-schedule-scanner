@@ -2,6 +2,7 @@ import {
   createEmptySchedule,
   scheduleSchema,
   type AttendanceStatus,
+  type Mood,
   type FocusSession,
   type Holiday,
   type PastSemester,
@@ -147,6 +148,7 @@ export function switchSemester({ keepCourseIds, oldStartDate, oldEndDate }: Swit
   if (oldStartDate) past.startDate = oldStartDate;
   if (oldEndDate) past.endDate = oldEndDate;
   if (current.attendance && Object.keys(current.attendance).length > 0) past.attendance = current.attendance;
+  if (current.moods && Object.keys(current.moods).length > 0) past.moods = current.moods;
   if (current.holidays && current.holidays.length > 0) past.holidays = current.holidays;
 
   const deletedCourses = { ...current.deletedCourses };
@@ -175,6 +177,7 @@ export function switchSemester({ keepCourseIds, oldStartDate, oldEndDate }: Swit
     courses,
     deletedCourses,
     attendance: {},
+    moods: {},
     pastSemesters: { ...current.pastSemesters, [past.id]: past },
     semesterSwitchedAt: at,
   };
@@ -204,12 +207,26 @@ export function setAttendance(key: string, status: AttendanceStatus): Schedule {
   return updated;
 }
 
-/** Takes a mark back. Only while its upload is still being held (see holdSync): a merge would restore it. */
+/** 心情點名: the mood of one class meeting, by the same key as its attendance. */
+export function setMood(key: string, mood: Mood): Schedule {
+  const current = loadSchedule();
+  const updated: Schedule = { ...current, moods: { ...current.moods, [key]: { mood, updatedAt: now() } } };
+  persist(updated);
+  requestSync("schedule");
+  return updated;
+}
+
+/** Takes a mark back, and its mood with it. Only while its upload is still being held (see holdSync): a merge would restore it. */
 export function removeAttendance(key: string): Schedule {
   const current = loadSchedule();
   const attendance = { ...current.attendance };
   delete attendance[key];
   const updated: Schedule = { ...current, attendance };
+  if (current.moods?.[key]) {
+    const moods = { ...current.moods };
+    delete moods[key];
+    updated.moods = moods;
+  }
   persist(updated);
   requestSync("schedule");
   return updated;

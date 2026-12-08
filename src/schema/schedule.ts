@@ -23,6 +23,17 @@ export const attendanceRecordSchema = z.object({
 });
 export type AttendanceRecord = z.infer<typeof attendanceRecordSchema>;
 
+/** 心情點名: how a class one went to felt, 1 (很差) to 5 (很好). Optional, never asked twice. */
+export const moodSchema = z.number().int().min(1).max(5);
+export type Mood = z.infer<typeof moodSchema>;
+
+export const moodRecordSchema = z.object({
+  mood: moodSchema,
+  /** When it was picked; the later pick wins when devices sync. */
+  updatedAt: z.string(),
+});
+export type MoodRecord = z.infer<typeof moodRecordSchema>;
+
 /** One stretch of 專注計時. Never edited after it's logged, so syncing just keeps every one. */
 export const focusSessionSchema = z.object({
   /** Absent when the timer wasn't tied to a course. */
@@ -46,6 +57,7 @@ export const pastSemesterSchema = z.object({
   updatedAt: z.string().optional(),
   courses: z.array(courseSchema),
   attendance: z.record(z.string(), attendanceRecordSchema).optional(),
+  moods: z.record(z.string(), moodRecordSchema).optional(),
   holidays: z.array(holidaySchema).optional(),
 });
 export type PastSemester = z.infer<typeof pastSemesterSchema>;
@@ -63,6 +75,8 @@ export const scheduleSchema = z.object({
   deletedHolidays: z.record(z.string(), z.string()).optional(),
   /** One class meeting ("dateKey|courseId|slotId", see attendanceKey) → how it was marked. */
   attendance: z.record(z.string(), attendanceRecordSchema).optional(),
+  /** Same keys as attendance → the mood picked for that class. Only for classes one went to. */
+  moods: z.record(z.string(), moodRecordSchema).optional(),
   /** Session id (see focusSessionId) → the session. */
   focusSessions: z.record(z.string(), focusSessionSchema).optional(),
   /** Semester id → the semester, put away by 換學期. Never edited, so syncing just keeps every one. */

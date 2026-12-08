@@ -146,14 +146,14 @@ function mergeHolidays(local: Holiday[], cloud: Holiday[], tombstones: Tombstone
 }
 
 /**
- * Per class meeting, the later mark wins; on a tie, the cloud's. Marks made before the
+ * Per class meeting, the later mark (or mood) wins; on a tie, the cloud's. Ones made before the
  * last 換學期 belong to the semester that was put away and are dropped.
  */
-function mergeAttendance(
-  local: Schedule["attendance"],
-  cloud: Schedule["attendance"],
+function mergePerMeeting<T extends { updatedAt: string }>(
+  local: Record<string, T> | undefined,
+  cloud: Record<string, T> | undefined,
   switchedAt: string | undefined,
-): Schedule["attendance"] {
+): Record<string, T> | undefined {
   if (!local && !cloud) return undefined;
   const merged = { ...cloud };
   for (const [key, record] of Object.entries(local ?? {})) {
@@ -223,8 +223,10 @@ export function mergeSchedules(local: Schedule, cloud: Schedule, options: MergeO
   if (Object.keys(deletedHolidays).length > 0) schedule.deletedHolidays = deletedHolidays;
   const semesterSwitchedAt = laterOf(local.semesterSwitchedAt, cloud.semesterSwitchedAt);
   if (semesterSwitchedAt) schedule.semesterSwitchedAt = semesterSwitchedAt;
-  const attendance = mergeAttendance(local.attendance, cloud.attendance, semesterSwitchedAt);
+  const attendance = mergePerMeeting(local.attendance, cloud.attendance, semesterSwitchedAt);
   if (attendance) schedule.attendance = attendance;
+  const moods = mergePerMeeting(local.moods, cloud.moods, semesterSwitchedAt);
+  if (moods) schedule.moods = moods;
   const focusSessions = mergeFocusSessions(local.focusSessions, cloud.focusSessions);
   if (focusSessions) schedule.focusSessions = focusSessions;
   const pastSemesters = mergePastSemesters(local.pastSemesters, cloud.pastSemesters);

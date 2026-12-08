@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
-import type { AttendanceStatus } from "../schema/schedule";
+import type { AttendanceStatus, Mood } from "../schema/schedule";
+import { asksMood } from "../services/mood/moodJournal";
+import { MoodPicker } from "./MoodFace";
 import { ATTENDANCE_LABELS, describeMeeting } from "../services/scheduling/attendance";
 import type { CourseOccurrence } from "../services/scheduling/nextClass";
 import { AttendanceButtons } from "./AttendanceButtons";
@@ -9,11 +11,14 @@ interface AttendanceSheetProps {
   status?: AttendanceStatus;
   now: Date;
   onSelect: (status: AttendanceStatus) => void;
+  mood?: Mood;
+  /** 心情點名: offered once it's marked as attended; picking one leaves the sheet open. */
+  onMood?: (mood: Mood) => void;
   onClose: () => void;
 }
 
 /** Opened by tapping a class on the timetable, to mark it or change its mark. */
-export function AttendanceSheet({ occurrence, status, now, onSelect, onClose }: AttendanceSheetProps) {
+export function AttendanceSheet({ occurrence, status, now, onSelect, mood, onMood, onClose }: AttendanceSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   // The home screen re-renders every few seconds; keep the latest callback without re-running the open/close effect.
   const onCloseRef = useRef(onClose);
@@ -58,6 +63,12 @@ export function AttendanceSheet({ occurrence, status, now, onSelect, onClose }: 
         <div className="mt-4">
           <AttendanceButtons label={`${occurrence.course.name} ${when} 出缺席`} selected={status} onSelect={onSelect} />
         </div>
+        {onMood && asksMood(status) && (
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <span className="text-sm font-black text-ink dark:text-white">心情</span>
+            <MoodPicker label={`${occurrence.course.name} ${when} 心情`} selected={mood} onSelect={onMood} />
+          </div>
+        )}
         <div className="mt-4 flex justify-end">
           <button
             type="button"

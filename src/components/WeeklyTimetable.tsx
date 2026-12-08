@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DAY_OF_WEEK_LABELS } from "../schema/course";
-import type { AttendanceRecord, AttendanceStatus, Schedule } from "../schema/schedule";
+import type { AttendanceRecord, AttendanceStatus, Mood, MoodRecord, Schedule } from "../schema/schedule";
+import { asksMood } from "../services/mood/moodJournal";
 import type { AppSettings } from "../schema/settings";
 import { buildWeekLayout, formatMonthDay, BLOCK_COLORS } from "../services/scheduling/weekLayout";
 import { shareScheduleCard } from "../services/share/scheduleCard";
@@ -27,9 +28,11 @@ interface WeeklyTimetableProps {
   attendance?: Record<string, AttendanceRecord>;
   /** When set, classes that have started can be tapped to mark attendance. */
   onMarkAttendance?: (occurrence: CourseOccurrence, status: AttendanceStatus) => void;
+  moods?: Record<string, MoodRecord>;
+  onMood?: (key: string, mood: Mood) => void;
 }
 
-export function WeeklyTimetable({ schedule, today, settings, attendance, onMarkAttendance }: WeeklyTimetableProps) {
+export function WeeklyTimetable({ schedule, today, settings, attendance, onMarkAttendance, moods, onMood }: WeeklyTimetableProps) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [marking, setMarking] = useState<CourseOccurrence | null>(null);
   const [isSharing, setIsSharing] = useState(false);
@@ -265,8 +268,11 @@ export function WeeklyTimetable({ schedule, today, settings, attendance, onMarkA
           now={today}
           onSelect={(status) => {
             onMarkAttendance(marking, status);
-            collapseBack(() => setMarking(null));
+            // Marked as attended, it stays open for the mood faces.
+            if (!(onMood && asksMood(status))) collapseBack(() => setMarking(null));
           }}
+          mood={moods?.[attendanceKey(marking)]?.mood}
+          onMood={onMood && ((mood) => onMood(attendanceKey(marking), mood))}
           onClose={() => collapseBack(() => setMarking(null))}
         />
       )}

@@ -1,6 +1,6 @@
 import { RollingNumber } from "./RollingNumber";
 import { useState } from "react";
-import type { AttendanceStatus } from "../schema/schedule";
+import type { AttendanceStatus, Mood, MoodRecord } from "../schema/schedule";
 import { attendanceKey } from "../services/scheduling/attendance";
 import type { CourseOccurrence } from "../services/scheduling/nextClass";
 import type { StampedTicket } from "../hooks/useStampedTickets";
@@ -18,6 +18,8 @@ interface AttendancePromptProps {
   now: Date;
   onMark: (occurrence: CourseOccurrence, status: AttendanceStatus) => boolean;
   onUndo: (key: string) => void;
+  moods?: Record<string, MoodRecord>;
+  onMood: (key: string, mood: Mood) => void;
   error: string | null;
 }
 
@@ -29,6 +31,8 @@ export function AttendancePrompt({
   now,
   onMark,
   onUndo,
+  moods,
+  onMood,
   error,
 }: AttendancePromptProps) {
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
@@ -65,6 +69,8 @@ export function AttendancePrompt({
                   stamp={stamp?.status}
                   onMark={(status) => onMark(occurrence, status)}
                   onUndo={() => onUndo(key)}
+                  mood={moods?.[key]?.mood}
+                  onMood={(mood) => onMood(key, mood)}
                 />
               </div>
             </li>
