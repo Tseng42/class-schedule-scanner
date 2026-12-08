@@ -26,8 +26,6 @@ import { FocusTimerOverlay } from "../components/FocusTimerOverlay";
 import { WeeklyTimetable } from "../components/WeeklyTimetable";
 import { RollingNumber } from "../components/RollingNumber";
 import { EntryCard } from "../components/EntryCard";
-import { MusicBox } from "../components/MusicBox";
-import { buildScore, type MusicScore } from "../services/musicBox/musicBox";
 import { StreakFlame } from "../components/StreakFlame";
 import { launchFireworks } from "../lib/fireworks";
 import { AwardCeremony } from "../components/AwardCeremony";
@@ -134,7 +132,6 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const [prepFor, setPrepFor] = useState<{ courseId: string; eventId: string } | null>(null);
   const [openReview, setOpenReview] = useState<SemesterReview | null>(null);
   const [openSkyline, setOpenSkyline] = useState<Skyline | null>(null);
-  const [openMusic, setOpenMusic] = useState<MusicScore | null>(null);
   const [openPassport, setOpenPassport] = useState<{ passport: Passport; skyline: Skyline | null } | null>(null);
   /** The city on the review's own slide, counted when the review opens. */
   const [reviewSkyline, setReviewSkyline] = useState<Skyline | null>(null);
@@ -234,12 +231,6 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     const city = buildSkyline(schedule, settings, new Date());
     expandFrom(expandSourceOf(event.currentTarget), () => setOpenPassport({ passport, skyline: city }));
   };
-  // 課表音樂盒, a history entry like the city.
-  const showMusic = (event: { currentTarget: HTMLElement }) => {
-    const score = buildScore(schedule);
-    window.history.pushState(null, "");
-    expandFrom(expandSourceOf(event.currentTarget), () => setOpenMusic(score));
-  };
   const closeReview = () => window.history.back();
 
   useEffect(() => {
@@ -248,13 +239,6 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [openReview]);
-
-  useEffect(() => {
-    if (!openMusic) return;
-    const handlePopState = (event: PopStateEvent) => collapseBack(() => setOpenMusic(null), event);
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [openMusic]);
 
   useEffect(() => {
     if (!openSkyline) return;
@@ -647,7 +631,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
 
       {!focus.run && focusCard}
 
-      <div className="flex flex-col gap-3">
+      {(hasReview || semester?.kind === "during") && (
+        <div className="flex flex-col gap-3">
           {hasReview && <EntryCard title="學期回顧" description="這學期上了哪些課、去了幾堂" onOpen={showReview} />}
           {semester?.kind === "during" && (
             <>
@@ -655,8 +640,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
               <EntryCard title="我的護照" description="每堂有到的課,都會蓋一個章" onOpen={showPassport} />
             </>
           )}
-          <EntryCard title="課表音樂盒" description="把這週的課表,播成一段旋律" onOpen={showMusic} />
         </div>
+      )}
 
       {prepCourse && prepExam && (
         <ExamPrepSheet
@@ -696,7 +681,6 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
           onClose={closeReview}
         />
       )}
-      {openMusic && <MusicBox score={openMusic} onClose={() => window.history.back()} />}
       {openSkyline && <SemesterSkyline skyline={openSkyline} onClose={() => window.history.back()} />}
       {openPassport && <SemesterPassport
           passport={openPassport.passport}
