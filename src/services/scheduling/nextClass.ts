@@ -142,3 +142,22 @@ export function formatOccurrenceDay(occurrence: CourseOccurrence, now: Date): st
   if (isSameDate(occurrence.startAt, tomorrow)) return "明天";
   return DAY_OF_WEEK_LABELS[occurrence.timeSlot.dayOfWeek];
 }
+
+/**
+ * When the wait for a class later today began: the end of the last class before it, or midnight if it's
+ * the first. Null when the class isn't today.
+ */
+export function waitStart(next: CourseOccurrence, today: CourseOccurrence[], now: Date): Date | null {
+  if (!isSameDate(next.startAt, now)) return null;
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const ends = today.map((occurrence) => occurrence.endAt.getTime()).filter((end) => end <= now.getTime());
+  return new Date(Math.max(midnight.getTime(), ...ends));
+}
+
+/** The last stretch before class, when the ring changes color and the card says 快上課了. */
+const SOON_MS = 10 * 60000;
+
+export function isClassSoon(startAt: Date, now: Date): boolean {
+  return startAt.getTime() - now.getTime() <= SOON_MS;
+}

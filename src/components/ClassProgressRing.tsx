@@ -1,10 +1,6 @@
 import { formatCountdown } from "../services/scheduling/nextClass";
+import { CountdownRing } from "./CountdownRing";
 import { RollingNumber } from "./RollingNumber";
-
-const SIZE = 76;
-const STROKE = 8;
-const RADIUS = (SIZE - STROKE) / 2;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 interface ClassProgressRingProps {
   startAt: Date;
@@ -21,28 +17,12 @@ export function ClassProgressRing({ startAt, endAt, now }: ClassProgressRingProp
   const long = msLeft >= 100 * 60000;
 
   return (
-    <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }} aria-hidden="true">
-      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="-rotate-90">
-        <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-ink/15" />
-        <circle
-          cx={SIZE / 2}
-          cy={SIZE / 2}
-          r={RADIUS}
-          fill="none"
-          strokeWidth={STROKE}
-          strokeLinecap="round"
-          strokeDasharray={CIRCUMFERENCE}
-          strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
-          className="stroke-ink motion-safe:transition-[stroke-dashoffset] motion-safe:duration-1000 motion-safe:ease-linear"
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <RollingNumber
-          value={formatCountdown(msLeft)}
-          direction="down"
-          className={`${long ? "text-sm" : "text-base"} font-black tabular-nums`}
-        />
-      </div>
-    </div>
+    <CountdownRing fraction={progress} trackClass="stroke-ink/15" strokeClass="stroke-ink">
+      <RollingNumber
+        value={formatCountdown(msLeft)}
+        direction="down"
+        className={`${long ? "text-sm" : "text-base"} font-black tabular-nums`}
+      />
+    </CountdownRing>
   );
 }

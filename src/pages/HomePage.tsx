@@ -8,6 +8,7 @@ import { useClassReminders } from "../hooks/useClassReminders";
 import { useFocusTimer } from "../hooks/useFocusTimer";
 import { AttendancePrompt } from "../components/AttendancePrompt";
 import { ClassProgressRing } from "../components/ClassProgressRing";
+import { NextClassRing } from "../components/NextClassRing";
 import { SemesterReviewStory } from "../components/SemesterReviewStory";
 import { SemesterSkyline } from "../components/SemesterSkyline";
 import { SemesterPassport } from "../components/SemesterPassport";
@@ -51,7 +52,10 @@ import {
   formatDurationWithSeconds,
   formatOccurrenceDay,
   getNextOccurrence,
+  formatDuration,
   getOccurrencesForDate,
+  isClassSoon,
+  waitStart,
   type CourseOccurrence,
 } from "../services/scheduling/nextClass";
 import { getHolidayCountdown, getSemesterStatus } from "../services/scheduling/semester";
@@ -419,6 +423,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   }
 
   const next = getNextOccurrence(schedule, now, settings);
+  const waitFrom = next ? waitStart(next, todayOccurrences, now) : null;
   const todayLabel = now.toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" });
   const examCountdown = getExamCountdown(schedule, now);
   const prepCourse = prepFor ? schedule.courses.find((course) => course.id === prepFor.courseId) : undefined;
@@ -564,23 +569,39 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
           now={now}
           colorIndex={courseColorIndex(schedule, next.course.id) ?? 0}
           notes={relevantNotes(next.course, next.startAt)}
+          waitFrom={waitFrom}
         />
       ) : next ? (
-        <div className="rounded-3xl bg-pink p-5 text-ink">
-          <p className="text-xs font-black tracking-wide uppercase">
-            下一堂課 · {formatOccurrenceDay(next, now)} {next.timeSlot.startTime}
-          </p>
-          <p className="mt-1 text-2xl font-black">{next.course.name}</p>
-          {next.course.location && <p className="mt-1 text-sm font-bold">{next.course.location}</p>}
-          {relevantNotes(next.course, next.startAt).map((text, index) => (
-            <p key={index} className="mt-2 text-sm font-bold">
-              備註:{text}
+        <div className="flex items-start justify-between gap-4 rounded-3xl bg-pink p-5 text-ink">
+          <div className="min-w-0">
+            <p className="text-xs font-black tracking-wide uppercase">
+              下一堂課 · {formatOccurrenceDay(next, now)} {next.timeSlot.startTime}
             </p>
-          ))}
-          <p className="mt-3 inline-block rounded-full bg-ink px-3 py-1 text-sm font-black text-pink">
-            還有{" "}
-            <RollingNumber value={formatDurationWithSeconds(next.startAt.getTime() - now.getTime())} direction="down" />
-          </p>
+            <p className="mt-1 text-2xl font-black">{next.course.name}</p>
+            {next.course.location && <p className="mt-1 text-sm font-bold">{next.course.location}</p>}
+            {relevantNotes(next.course, next.startAt).map((text, index) => (
+              <p key={index} className="mt-2 text-sm font-bold">
+                備註:{text}
+              </p>
+            ))}
+            {!waitFrom ? (
+              <p className="mt-3 inline-block rounded-full bg-ink px-3 py-1 text-sm font-black text-pink">
+                還有{" "}
+                <RollingNumber
+                  value={formatDurationWithSeconds(next.startAt.getTime() - now.getTime())}
+                  direction="down"
+                />
+              </p>
+            ) : (
+              <>
+                <p className="sr-only">還有 {formatDuration(next.startAt.getTime() - now.getTime())}</p>
+                {isClassSoon(next.startAt, now) && (
+                  <p className="mt-3 inline-block rounded-full bg-ink px-3 py-1 text-sm font-black text-pink">快上課了</p>
+                )}
+              </>
+            )}
+          </div>
+          {waitFrom && <NextClassRing waitFrom={waitFrom} startAt={next.startAt} now={now} on="card" />}
         </div>
       ) : (
         <div className="rounded-3xl border-2 border-ink/10 bg-white p-5 text-sm font-bold text-ink/60 dark:border-white/10 dark:bg-white/5 dark:text-white/60">

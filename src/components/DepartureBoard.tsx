@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourseOccurrence } from "../services/scheduling/nextClass";
-import { formatDurationWithSeconds, formatOccurrenceDay } from "../services/scheduling/nextClass";
+import {
+  formatDuration,
+  formatDurationWithSeconds,
+  formatOccurrenceDay,
+  isClassSoon,
+} from "../services/scheduling/nextClass";
 import { ROW_DOTS, dotAt, loadBoardFont, rasterize, type DotColor, type DotRow } from "../services/board/dotMatrix";
+import { NextClassRing } from "./NextClassRing";
 import { RollingNumber } from "./RollingNumber";
 
 interface DepartureBoardProps {
@@ -10,6 +16,8 @@ interface DepartureBoardProps {
   /** The course's timetable color slot. */
   colorIndex: number;
   notes: string[];
+  /** When today's wait for it began, for the ring; null when it isn't today. */
+  waitFrom: Date | null;
 }
 
 const SLOTS = ["lime", "pink", "sky", "mint"];
@@ -35,7 +43,7 @@ function prefersStill(): boolean {
 }
 
 /** The next class on a dot-matrix board: time, course, room. Lines too long for it run round in a loop. */
-export function DepartureBoard({ occurrence, now, colorIndex, notes }: DepartureBoardProps) {
+export function DepartureBoard({ occurrence, now, colorIndex, notes, waitFrom }: DepartureBoardProps) {
   const { course, timeSlot } = occurrence;
   const day = formatOccurrenceDay(occurrence, now);
   const key = `${course.id}@${occurrence.startAt.getTime()}`;
@@ -156,16 +164,34 @@ export function DepartureBoard({ occurrence, now, colorIndex, notes }: Departure
 
   return (
     <section className="rounded-3xl bg-[#232a35] p-5 text-white">
-      <h2 className="text-lg font-black">下一堂課</h2>
-      <p className="mt-1 text-sm font-bold text-white/70">
-        {day} {timeSlot.startTime} 上課,還有{" "}
-        <span className="tabular-nums">
-          <RollingNumber
-            value={formatDurationWithSeconds(occurrence.startAt.getTime() - now.getTime())}
-            direction="down"
-          />
-        </span>
-      </p>
+      {waitFrom ? (
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-black">下一堂課</h2>
+            <p className="mt-1 text-sm font-bold text-white/70">
+              {day} {timeSlot.startTime} 上課
+              <span className="sr-only">,還有 {formatDuration(occurrence.startAt.getTime() - now.getTime())}</span>
+            </p>
+            {isClassSoon(occurrence.startAt, now) && (
+              <p className="mt-1 text-sm font-black text-[#ffb020]">快上課了</p>
+            )}
+          </div>
+          <NextClassRing waitFrom={waitFrom} startAt={occurrence.startAt} now={now} on="board" />
+        </div>
+      ) : (
+        <>
+          <h2 className="text-lg font-black">下一堂課</h2>
+          <p className="mt-1 text-sm font-bold text-white/70">
+            {day} {timeSlot.startTime} 上課,還有{" "}
+            <span className="tabular-nums">
+              <RollingNumber
+                value={formatDurationWithSeconds(occurrence.startAt.getTime() - now.getTime())}
+                direction="down"
+              />
+            </span>
+          </p>
+        </>
+      )}
       <p className="sr-only">{spoken}</p>
       <div className="mt-4 rounded-2xl bg-[#1a1f27] p-2.5 shadow-[inset_0_0_0_4px_#1f252e]">
         <div ref={boxRef}>
