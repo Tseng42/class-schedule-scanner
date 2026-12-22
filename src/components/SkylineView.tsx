@@ -18,6 +18,59 @@ interface SkylineViewProps {
   className?: string;
 }
 
+/**
+ * The course signs over the city, after the user's reference: a black board with the course name in
+ * white on a thin post. Nearest first; one that would cover another is left out.
+ */
+function drawSigns(overlay: HTMLCanvasElement, signs: { name: string; x: number; y: number }[]) {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(1, Math.round(overlay.clientWidth * ratio));
+  const height = Math.max(1, Math.round(overlay.clientHeight * ratio));
+  // Resizing clears and reallocates, so only when the size changed (this runs every traffic frame).
+  if (overlay.width !== width) overlay.width = width;
+  if (overlay.height !== height) overlay.height = height;
+  const ctx = overlay.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, overlay.clientWidth, overlay.clientHeight);
+  ctx.font = `900 11px ${getComputedStyle(overlay).fontFamily}`;
+  ctx.textBaseline = "middle";
+  const placed: [number, number, number, number][] = [];
+  for (const sign of signs) {
+    const label = sign.name.length > 8 ? `${sign.name.slice(0, 7)}…` : sign.name;
+    const boxWidth = ctx.measureText(label).width + 14;
+    const boxHeight = 20;
+    const x = sign.x * overlay.clientWidth;
+    const y = sign.y * overlay.clientHeight;
+    // Raise it on a taller post when another sign is in the way; give up after a few tries.
+    const overlaps = (box: [number, number, number, number]) =>
+      placed.some(([bx, by, bw, bh]) => box[0] < bx + bw + 4 && bx < box[0] + box[2] + 4 && box[1] < by + bh + 4 && by < box[1] + box[3] + 4);
+    let post = 14;
+    let box: [number, number, number, number] = [x - boxWidth / 2, y - post - boxHeight, boxWidth, boxHeight];
+    while (overlaps(box) && post < 14 + 3 * (boxHeight + 6)) {
+      post += boxHeight + 6;
+      box = [x - boxWidth / 2, y - post - boxHeight, boxWidth, boxHeight];
+    }
+    if (overlaps(box)) continue;
+    placed.push(box);
+    ctx.strokeStyle = "#202022";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - post);
+    ctx.stroke();
+    ctx.fillStyle = "#202022";
+    ctx.fillRect(...box);
+    // A faint light edge keeps the board apart from a night sky.
+    ctx.strokeStyle = "rgb(247 244 236 / 0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box[0] + 0.5, box[1] + 0.5, box[2] - 1, box[3] - 1);
+    ctx.fillStyle = "#f7f4ec";
+    ctx.textAlign = "center";
+    ctx.fillText(label, x, box[1] + boxHeight / 2 + 0.5);
+  }
+}
+
 /** Long enough for every building to finish rising. */
 const RISE_SECONDS = 1.3;
 /** Radians per CSS pixel dragged. */
@@ -40,6 +93,7 @@ export function SkylineView({
   className = "",
 }: SkylineViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const signsRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<SkylineScene | null>(null);
   const drawRef = useRef<() => void>(() => {});
   const dragRef = useRef<{ id: number; x: number; startX: number; startY: number; moved: boolean } | null>(null);
@@ -86,6 +140,9 @@ export function SkylineView({
     scene.setCity(skyline, colors);
     const draw = () => {
       scene.render(progress, clock);
+      // Signs go up once the buildings have.
+      const overlay = signsRef.current;
+      if (overlay) drawSigns(overlay, progress >= RISE_SECONDS ? scene.signs() : []);
     };
     drawRef.current = draw;
     const tick = (time: number) => {
@@ -169,7 +226,7 @@ export function SkylineView({
     onPick?.(scene.pick(x, y));
   };
 
-  return (
+  const view = (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
@@ -180,5 +237,13 @@ export function SkylineView({
       onPointerCancel={() => (dragRef.current = null)}
       className={`block size-full ${interactive && !flat ? "cursor-grab touch-none active:cursor-grabbing" : ""} ${className}`}
     />
+  );
+  // Course signs only in the full-screen city; the small pictures stay uncluttered.
+  if (!interactive || flat) return view;
+  return (
+    <div className="relative size-full">
+      {view}
+      <canvas ref={signsRef} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
+    </div>
   );
 }

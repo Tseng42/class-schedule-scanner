@@ -17,37 +17,40 @@ const FOV_Y = (34 * Math.PI) / 180;
 
 type Rgb = [number, number, number];
 
-/** A white model city: pale concrete, light roads, white markings, a little color in cars and people. */
-const ROAD_COLOR: Rgb = [0.79, 0.8, 0.83];
-const SIDEWALK_COLOR: Rgb = [0.95, 0.95, 0.95];
-const FUTURE_COLOR: Rgb = [0.88, 0.88, 0.9];
-const GRASS_COLOR: Rgb = [0.72, 0.85, 0.64];
-const MARKING_COLOR: Rgb = [0.99, 0.99, 0.99];
-const ROOF_COLOR: Rgb = [0.97, 0.97, 0.97];
-const UNIT_COLOR: Rgb = [0.86, 0.87, 0.89];
-const TRUNK_COLOR: Rgb = [0.62, 0.56, 0.5];
+/**
+ * After the user's reference (an isometric map illustration): cream ground, near-black roads with
+ * white markings, white buildings drawn with dark outlines and black windows, a touch of red.
+ */
+const ROAD_COLOR: Rgb = [0.17, 0.17, 0.18];
+const SIDEWALK_COLOR: Rgb = [0.95, 0.93, 0.87];
+const FUTURE_COLOR: Rgb = [0.87, 0.84, 0.76];
+const GRASS_COLOR: Rgb = [0.84, 0.81, 0.72];
+const MARKING_COLOR: Rgb = [0.97, 0.96, 0.93];
+const ROOF_COLOR: Rgb = [0.98, 0.97, 0.94];
+const UNIT_COLOR: Rgb = [0.86, 0.85, 0.81];
+const TRUNK_COLOR: Rgb = [0.2, 0.2, 0.21];
 const LEAF_COLORS: Rgb[] = [
-  [0.56, 0.76, 0.5],
-  [0.64, 0.8, 0.52],
-  [0.5, 0.7, 0.52],
+  [0.96, 0.95, 0.91],
+  [0.93, 0.92, 0.87],
+  [0.97, 0.96, 0.93],
 ];
+/** The reference's one accent: a deep red. */
+const ACCENT_RED: Rgb = [0.76, 0.13, 0.17];
 const CAR_COLORS: Rgb[] = [
-  [0.98, 0.8, 0.25],
-  [0.25, 0.55, 0.85],
-  [0.92, 0.38, 0.38],
-  [0.97, 0.97, 0.97],
-  [0.2, 0.24, 0.38],
-  [0.95, 0.6, 0.7],
+  [0.96, 0.95, 0.91],
+  [0.96, 0.95, 0.91],
+  [0.93, 0.92, 0.88],
+  ACCENT_RED,
+  [0.22, 0.22, 0.24],
 ];
 const PERSON_COLORS: Rgb[] = [
-  [0.95, 0.5, 0.25],
-  [0.3, 0.6, 0.85],
-  [0.35, 0.7, 0.45],
-  [0.85, 0.35, 0.45],
-  [0.98, 0.78, 0.3],
+  [0.22, 0.22, 0.24],
+  ACCENT_RED,
+  [0.93, 0.92, 0.88],
+  [0.4, 0.4, 0.42],
 ];
 /** How much a floor's course color is washed toward white. */
-const PALE = 0.55;
+const PALE = 0.68;
 
 /** Face kinds the shaders tell apart. */
 const STILL = 0;
@@ -132,13 +135,19 @@ void main() {
     base *= 1.0 - uShadow * (1.0 - smoothstep(r, r + 0.2, d));
   }
   vec3 color = base * light;
+  // Ink outlines, as in a line-drawn map: the vertical edges of walls, and every edge of roofs and units.
+  float edgeX = min(vLocal.x, 1.0 - vLocal.x);
+  float edgeY = min(vLocal.y, 1.0 - vLocal.y);
+  vec3 ink = vec3(0.13, 0.13, 0.14) * mix(1.0, 0.7, uGlow);
+  if (kind == 1.0 && edgeX < 0.022) color = ink;
+  if (kind == 2.0 && min(edgeX, edgeY) < 0.035) color = ink;
   if (kind == 1.0) {
     if (vLocal.y < 0.06) color *= 0.9;
     float column = floor(vLocal.x * 3.0);
     vec2 cell = vec2(fract(vLocal.x * 3.0), vLocal.y);
     if (cell.x > 0.22 && cell.x < 0.78 && cell.y > 0.3 && cell.y < 0.76) {
       float lit = hash(vSeed * 17.0 + column * 3.1);
-      vec3 glass = mix(vec3(0.55, 0.65, 0.76), base, 0.3) * light * mix(1.0, 0.55, uGlow);
+      vec3 glass = mix(vec3(0.16, 0.16, 0.18), vec3(0.1, 0.11, 0.15), uGlow);
       color = lit < uGlow * 0.8 ? vec3(1.0, 0.84, 0.55) : glass;
     }
   }
@@ -462,6 +471,8 @@ export class SkylineScene {
   private camera: Camera | null = null;
   private lighting: Lighting = lightingFor(NIGHT_LIGHT);
   private layout: Layout = layoutFor(1);
+  /** Where each course's sign stands: on top of the first building it helped raise. */
+  private signAnchors: { name: string; point: Rgb }[] = [];
   yaw = -0.65;
 
   private constructor(gl: WebGLRenderingContext, program: WebGLProgram, buffer: WebGLBuffer) {
@@ -496,6 +507,8 @@ export class SkylineScene {
     const data: number[] = [];
     const layout = layoutFor(skyline.weeks);
     this.layout = layout;
+    this.signAnchors = [];
+    const signed = new Set<string>();
     pushBox(data, [0, -0.3, 0], [layout.width, 0, layout.depth], ROAD_COLOR, STILL);
     this.pushStreets(data, layout);
 
@@ -537,6 +550,12 @@ export class SkylineScene {
         );
       });
       const top = TILE_HEIGHT + lot.floors.length * FLOOR_HEIGHT;
+      for (const item of lot.classes) {
+        if (!item.status || !["present", "late", "official"].includes(item.status) || signed.has(item.name)) continue;
+        signed.add(item.name);
+        this.signAnchors.push({ name: item.name, point: [cx, top + 0.1, cz] });
+        break;
+      }
       pushBox(
         data,
         [cx - b - 0.02, top, cz - b - 0.02],
@@ -740,6 +759,26 @@ export class SkylineScene {
     }
     this.camera = camera;
     return camera;
+  }
+
+  /**
+   * The course signs as seen from the camera of the last render, 0–1 across and down, nearest
+   * first; ones behind the camera or off the canvas are left out.
+   */
+  signs(): { name: string; x: number; y: number }[] {
+    const camera = this.camera;
+    if (!camera) return [];
+    const tan = Math.tan(FOV_Y / 2);
+    return this.signAnchors
+      .map(({ name, point }) => {
+        const v: Rgb = [point[0] - camera.eye[0], point[1] - camera.eye[1], point[2] - camera.eye[2]];
+        const depth = dot(v, camera.forward);
+        const x = dot(v, camera.right) / (depth * tan * camera.aspect);
+        const y = dot(v, camera.up) / (depth * tan);
+        return { name, x: (x + 1) / 2, y: (1 - y) / 2, depth };
+      })
+      .filter((sign) => sign.depth > 0.5 && sign.x > 0 && sign.x < 1 && sign.y > 0 && sign.y < 1)
+      .sort((a, b) => a.depth - b.depth);
   }
 
   /** The lot under a point on the canvas, given as -1…1 across and down. */

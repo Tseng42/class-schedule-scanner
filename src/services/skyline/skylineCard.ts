@@ -61,7 +61,7 @@ export function drawFlatCity(
     const d1 = lot.weekday + 0.93;
     polygon(
       [point(w0, d0, 0), point(w1, d0, 0), point(w1, d1, 0), point(w0, d1, 0)],
-      lot.future ? "#a9adb8" : "#c9ccd3",
+      lot.future ? "#d6d0c0" : "#efe9dc",
     );
     const b0w = lot.week + 0.18;
     const b0d = lot.weekday + 0.18;
