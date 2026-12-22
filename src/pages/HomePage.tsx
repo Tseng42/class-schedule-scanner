@@ -27,12 +27,13 @@ import { WeeklyTimetable } from "../components/WeeklyTimetable";
 import { RollingNumber } from "../components/RollingNumber";
 import { EntryCard } from "../components/EntryCard";
 import { StreakFlame } from "../components/StreakFlame";
+import { StreakSheet } from "../components/StreakSheet";
 import { launchFireworks } from "../lib/fireworks";
 import { AwardCeremony } from "../components/AwardCeremony";
 import { useStampedTickets } from "../hooks/useStampedTickets";
 import { useAwardQueue } from "../hooks/useAwardQueue";
 import { badgeProgress, reachedLevels } from "../services/achievements/achievements";
-import { classStreak } from "../services/achievements/classStreak";
+import { streakWeek, classStreak } from "../services/achievements/classStreak";
 import { recordAchievements, removeAttendance, setMood } from "../services/storage/scheduleRepository";
 import { buildMoodJournal, type MoodJournal } from "../services/mood/moodJournal";
 import { MoodJournalView } from "../components/MoodJournalView";
@@ -134,6 +135,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const [prepFor, setPrepFor] = useState<{ courseId: string; eventId: string } | null>(null);
   const [openReview, setOpenReview] = useState<SemesterReview | null>(null);
   const [openSkyline, setOpenSkyline] = useState<Skyline | null>(null);
+  const [openStreak, setOpenStreak] = useState(false);
   const [openMoods, setOpenMoods] = useState<MoodJournal | null>(null);
   const [openPassport, setOpenPassport] = useState<{ passport: Passport; skyline: Skyline | null } | null>(null);
   /** The city on the review's own slide, counted when the review opens. */
@@ -524,7 +526,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
       />
 
       <div className="relative">
-        <StreakFlame streak={streak} className="absolute -top-3 right-4 z-10" />
+        <StreakFlame streak={streak} onOpen={() => setOpenStreak(true)} className="absolute -top-3 right-4 z-10" />
       {current ? (
         <div className="flex items-start justify-between gap-4 rounded-3xl bg-lime p-5 text-ink">
           <div className="min-w-0">
@@ -710,6 +712,9 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
           skyline={reviewSkyline}
           onClose={closeReview}
         />
+      )}
+      {openStreak && (
+        <StreakSheet streak={streak} week={streakWeek(schedule, settings, now)} onClose={() => setOpenStreak(false)} />
       )}
       {openMoods && <MoodJournalView journal={openMoods} onClose={() => window.history.back()} />}
       {openSkyline && <SemesterSkyline skyline={openSkyline} onClose={() => window.history.back()} />}

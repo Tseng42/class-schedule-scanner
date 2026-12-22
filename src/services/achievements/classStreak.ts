@@ -3,7 +3,8 @@ import type { AppSettings } from "../../schema/settings";
 import { attendanceOf, trackingStartKey } from "../scheduling/attendance";
 import { parseDateKey, toDateKey } from "../scheduling/dateKey";
 import { getOccurrencesForDate } from "../scheduling/nextClass";
-import { shiftDays } from "../scheduling/weekLayout";
+import { mondayOf, shiftDays } from "../scheduling/weekLayout";
+import type { DayOfWeek } from "../../schema/course";
 
 /** Marks that keep the flame going. 請假 and unmarked classes neither add nor break; only 沒去 puts it out. */
 const KEEPS = new Set<AttendanceStatus>(["present", "late", "official"]);
@@ -46,4 +47,47 @@ export function flameTier(current: number): 0 | 1 | 2 | 3 | 4 {
   if (current >= 4) return 2;
   if (current >= 1) return 1;
   return 0;
+}
+
+/** How one of this week's classes stands for the flame. */
+export type StreakMark = "kept" | "broke" | "neutral" | "unmarked" | "upcoming";
+
+export interface StreakDay {
+  dateKey: string;
+  day: DayOfWeek;
+  isToday: boolean;
+  classes: { key: string; name: string; mark: StreakMark }[];
+}
+
+/** This week, Monday to Friday (and the weekend when it has classes), each class and how it counts. */
+export function streakWeek(schedule: Schedule, settings: AppSettings, now: Date): StreakDay[] {
+  const todayKey = toDateKey(now);
+  const days: StreakDay[] = [];
+  for (let index = 0; index < 7; index += 1) {
+    const date = shiftDays(mondayOf(now), index);
+    const occurrences = [...getOccurrencesForDate(schedule, date, settings)].sort(
+      (a, b) => a.startAt.getTime() - b.startAt.getTime(),
+    );
+    if (index >= 5 && occurrences.length === 0) continue;
+    days.push({
+      dateKey: toDateKey(date),
+      day: occurrences[0]?.timeSlot.dayOfWeek ?? (["MO", "TU", "WE", "TH", "FR", "SA", "SU"] as DayOfWeek[])[index],
+      isToday: toDateKey(date) === todayKey,
+      classes: occurrences.map((occurrence) => {
+        const status = attendanceOf(schedule, occurrence)?.status;
+        const mark: StreakMark =
+          occurrence.endAt > now
+            ? "upcoming"
+            : status === "absent"
+              ? "broke"
+              : status && KEEPS.has(status)
+                ? "kept"
+                : status
+                  ? "neutral"
+                  : "unmarked";
+        return { key: `${occurrence.dateKey}|${occurrence.course.id}|${occurrence.timeSlot.id}`, name: occurrence.course.name, mark };
+      }),
+    });
+  }
+  return days;
 }
