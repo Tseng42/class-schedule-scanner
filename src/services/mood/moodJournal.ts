@@ -7,11 +7,11 @@ import { BLOCK_COLORS } from "../scheduling/weekLayout";
  */
 
 export const MOODS: { mood: Mood; label: string; color: string }[] = [
-  { mood: 1, label: "很差", color: "#6f7fa6" },
-  { mood: 2, label: "不太好", color: "#93b4d8" },
-  { mood: 3, label: "普通", color: "#c9c4b8" },
-  { mood: 4, label: "不錯", color: "#ffc94d" },
-  { mood: 5, label: "很好", color: "#ff8f3d" },
+  { mood: 1, label: "很差", color: "#c3a2dc" },
+  { mood: 2, label: "不太好", color: "#a9b7f0" },
+  { mood: 3, label: "普通", color: "#dfd7c7" },
+  { mood: 4, label: "不錯", color: "#a8e2a0" },
+  { mood: 5, label: "很好", color: "#ffdf6e" },
 ];
 
 export const MOOD_LABELS = Object.fromEntries(MOODS.map((item) => [item.mood, item.label])) as Record<Mood, string>;

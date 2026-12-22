@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { parseDateKey } from "../services/scheduling/dateKey";
-import { MOODS, MOOD_COLORS, MOOD_LABELS, type MoodJournal } from "../services/mood/moodJournal";
+import { MOODS, MOOD_LABELS, type MoodJournal } from "../services/mood/moodJournal";
 import type { Mood } from "../schema/schedule";
 import { MoodFace } from "./MoodFace";
 
@@ -13,7 +13,7 @@ function shortDate(dateKey: string): string {
 }
 
 /**
- * 心情記錄, full screen: each course's moods as a row of colored squares, one per class in date
+ * 心情記錄, full screen: each course's moods as a row of little faces, one per class in date
  * order, so a run of grey-blue in 期中 stands out. With the average face beside the name.
  */
 export function MoodJournalView({ journal, onClose }: { journal: MoodJournal; onClose: () => void }) {
@@ -54,7 +54,7 @@ export function MoodJournalView({ journal, onClose }: { journal: MoodJournal; on
           <h2 id="mood-journal-title" className="text-2xl font-black">
             心情記錄
           </h2>
-          <p className="mt-1 text-sm font-bold text-ink/60 dark:text-white/60">點名時選的心情,一格是一堂課</p>
+          <p className="mt-1 text-sm font-bold text-ink/60 dark:text-white/60">點名時選的心情,一張臉是一堂課</p>
         </div>
         <button
           ref={closeRef}
@@ -69,9 +69,9 @@ export function MoodJournalView({ journal, onClose }: { journal: MoodJournal; on
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <ul aria-label="顏色代表的心情" className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-3">
-          {MOODS.map(({ mood, label, color }) => (
+          {MOODS.map(({ mood, label }) => (
             <li key={mood} className="flex items-center gap-1 text-xs font-bold text-ink/70 dark:text-white/70">
-              <span className="size-3 rounded-[3px] border border-ink/30" style={{ background: color }} />
+              <MoodFace mood={mood} size={16} />
               {label}
             </li>
           ))}
@@ -112,9 +112,9 @@ export function MoodJournalView({ journal, onClose }: { journal: MoodJournal; on
                       <li
                         key={entry.key}
                         title={`${shortDate(entry.dateKey)} ${MOOD_LABELS[entry.mood]}`}
-                        className="size-5 rounded-[5px] border border-ink/20"
-                        style={{ background: MOOD_COLORS[entry.mood] }}
+                        className="relative"
                       >
+                        <MoodFace mood={entry.mood} size={24} />
                         <span className="sr-only">
                           {shortDate(entry.dateKey)} {MOOD_LABELS[entry.mood]}
                         </span>
