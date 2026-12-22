@@ -12,8 +12,22 @@ import {
 import { parseDateKey } from "../services/scheduling/dateKey";
 import { mondayOf } from "../services/scheduling/weekLayout";
 import type { Skyline } from "../services/skyline/skylineData";
-import { drawFlatCity } from "../services/skyline/skylineCard";
-import { SkylineScene } from "../services/skyline/skylineScene";
+import {
+  COLLAGE_PAPER,
+  COLLAGE_RED,
+  GRAIN,
+  MONO,
+  MONTHS,
+  SANS,
+  SCRIBBLE,
+  citySnapshot,
+  hash,
+  inkFor,
+  inkOf,
+  shortName,
+  stampOpacity,
+  stampTilt,
+} from "../lib/passportArt";
 
 interface SemesterPassportProps {
   passport: Passport;
@@ -25,27 +39,6 @@ interface SemesterPassportProps {
 }
 
 const PAPER = "#f5efe0";
-
-/** Steady 0–1 from a string, so a stamp lands the same way every time. */
-function hash(text: string, salt: number): number {
-  let h = 2166136261 ^ salt;
-  for (let index = 0; index < text.length; index++) h = Math.imul(h ^ text.charCodeAt(index), 16777619);
-  return ((h >>> 0) % 10000) / 10000;
-}
-
-/** A course color pushed toward dark ink, so pale theme colors still read as a stamp on paper. */
-function inkOf(hex: string): string {
-  const n = parseInt(hex.slice(1), 16);
-  const mix = (channel: number, dark: number) => Math.round(channel * 0.5 + dark * 0.5);
-  return `rgb(${mix((n >> 16) & 255, 0x1d)} ${mix((n >> 8) & 255, 0x24)} ${mix(n & 255, 0x33)})`;
-}
-
-/** Short enough to fit across a stamp. */
-function shortName(name: string): string {
-  const latin = /^[\x20-\x7e]+$/.test(name);
-  const limit = latin ? 11 : 6;
-  return name.length > limit ? `${name.slice(0, limit - 1)}…` : name;
-}
 
 /** The speckled, uneven ink every stamp is printed with. */
 function InkFilter() {
@@ -65,46 +58,35 @@ function InkFilter() {
   );
 }
 
-const DARK_INKS = ["#26272b", "#3a4150", "#4a4540", "#2e3a4a"];
-const LATE_INK = "#b23a32";
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const MONO = '"Courier New", Courier, ui-monospace, monospace';
-const SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Mostly dark post-office ink, now and then the course's color; a late class is always stamped red. */
-function inkFor(stamp: PassportStamp, key: string, courseInk: string): string {
-  if (stamp.status === "late") return LATE_INK;
-  if (hash(key, 6) < 0.25) return courseInk;
-  return DARK_INKS[Math.floor(hash(key, 7) * DARK_INKS.length)];
-}
-
 /**
  * One postmark: a round date stamp with the course around the rim (sometimes double-ringed, sometimes
  * a box), the date in the middle, and on some, wavy cancellation lines trailing off to the right.
  */
-function Postmark({
+export function PostmarkArt({
   stamp,
   page,
   courseInk,
   week,
-  fresh,
-  style,
+  standalone = false,
 }: {
   stamp: PassportStamp;
   page: PassportPage;
   courseInk: string;
   week: number;
-  fresh: boolean;
-  style: CSSProperties;
+  /**
+   * A whole SVG file of its own, for drawing into the saved picture: it carries its own ink filter and
+   * room on the right for the wavy lines. The stamp's circle is the first 100 × 100 of its 180 × 100.
+   */
+  standalone?: boolean;
 }) {
   const id = useId();
+  const filterId = standalone ? `${id}-ink` : "passport-ink";
   const key = `${page.courseId}|${stamp.dateKey}|${stamp.startTime}`;
   const ink = inkFor(stamp, key, courseInk);
   const roll = hash(key, 1);
   const kind = roll < 0.62 ? "round" : roll < 0.8 ? "double" : "box";
   const wavy = kind !== "box" && hash(key, 8) < 0.4;
   const bars = kind === "round" && hash(key, 9) < 0.35;
-  const tilt = (hash(key, 2) - 0.5) * (stamp.status === "late" ? 44 : 28);
   const date = parseDateKey(stamp.dateKey);
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
@@ -120,12 +102,24 @@ function Postmark({
   const [top, bottom] = kind === "double" ? [37, 42] : [34, 40];
 
   return (
-    <div
-      className={`passport-stamp absolute ${fresh ? "passport-stamp-fresh" : ""}`}
-      style={{ ...style, transform: `rotate(${tilt}deg)`, opacity: 0.72 + hash(key, 5) * 0.23 }}
-    >
-      <svg viewBox="0 0 100 100" className="size-full overflow-visible">
-        <g filter="url(#passport-ink)" stroke={ink} fill="none">
+      <svg
+        {...(standalone
+          ? { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 180 100", width: 360, height: 200 }
+          : { viewBox: "0 0 100 100", className: "size-full overflow-visible" })}
+      >
+        {standalone && (
+          <filter id={filterId}>
+            <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="noise" />
+            <feColorMatrix
+              in="noise"
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.95"
+              result="speckle"
+            />
+            <feComposite in="SourceGraphic" in2="speckle" operator="in" />
+          </filter>
+        )}
+        <g filter={`url(#${filterId})`} stroke={ink} fill="none">
           {kind === "box" ? (
             <>
               <rect
@@ -242,6 +236,32 @@ function Postmark({
             ))}
         </g>
       </svg>
+  );
+}
+
+/** A postmark pasted on a page: tilted, a little faded, and landing with a thud when `fresh`. */
+function Postmark({
+  stamp,
+  page,
+  courseInk,
+  week,
+  fresh,
+  style,
+}: {
+  stamp: PassportStamp;
+  page: PassportPage;
+  courseInk: string;
+  week: number;
+  fresh: boolean;
+  style: CSSProperties;
+}) {
+  const key = `${page.courseId}|${stamp.dateKey}|${stamp.startTime}`;
+  return (
+    <div
+      className={`passport-stamp absolute ${fresh ? "passport-stamp-fresh" : ""}`}
+      style={{ ...style, transform: `rotate(${stampTilt(stamp, key)}deg)`, opacity: stampOpacity(key) }}
+    >
+      <PostmarkArt stamp={stamp} page={page} courseInk={courseInk} week={week} />
     </div>
   );
 }
@@ -276,14 +296,6 @@ function scatter(page: PassportPage) {
   return { height, items };
 }
 
-const SCRIBBLE = '"Scribble", "Segoe Print", "Bradley Hand", cursive';
-const COLLAGE_RED = "#c8352e";
-const COLLAGE_PAPER = "#e9e6df";
-/** Paper grain, drawn once as a tiny SVG noise tile. */
-const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.28  0 0 0 0 0.25  0 0 0 0.18 0"/></filter><rect width="160" height="160" filter="url(#g)"/></svg>',
-)}")`;
-
 /** A torn-paper outline as a clip-path, jagged on the sides given (in % of the piece's size). */
 function tornClip(seed: string, edges: { top?: number; right?: number; bottom?: number; left?: number }): string {
   const steps = 24;
@@ -296,29 +308,12 @@ function tornClip(seed: string, edges: { top?: number; right?: number; bottom?: 
   return `polygon(${points.join(", ")})`;
 }
 
-/** The semester city by day as a cut-out picture with a clear sky; the flat drawing where WebGL is missing. */
+/** The semester city by day as a cut-out picture with a clear sky. */
 function useCitySnapshot(skyline: Skyline | null | undefined): string | null {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     if (!skyline || skyline.totalFloors === 0) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = 720;
-    canvas.height = 540;
-    const colors = accentHex();
-    const scene = SkylineScene.create(canvas, true);
-    if (scene) {
-      scene.setLight({ elevation: 45, isDay: true, progress: 0.35, rising: true });
-      scene.setCity(skyline, colors);
-      scene.render(10, 0);
-      setSrc(canvas.toDataURL());
-      scene.dispose();
-      canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
-      return;
-    }
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    drawFlatCity(ctx, skyline, colors, 20, 20, 680, 500);
-    setSrc(canvas.toDataURL());
+    setSrc(citySnapshot(skyline));
   }, [skyline]);
   return src;
 }
@@ -591,6 +586,23 @@ export function SemesterPassport({ passport, courseId, skyline, onClose }: Semes
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const count = passport.pages.length + 1;
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Drawn only when asked for, from a module loaded then, so opening the passport stays light.
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { makePassportCard, shareOrDownloadImage } = await import("../services/share/passportCard");
+      const blob = await makePassportCard(passport, skyline, colors);
+      await shareOrDownloadImage(blob, "學期護照.png", "學期護照");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "圖片產生失敗");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -643,6 +655,16 @@ export function SemesterPassport({ passport, courseId, skyline, onClose }: Semes
       <InkFilter />
       <div className="flex items-center gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <h2 className="min-w-0 flex-1 text-2xl font-black">學期護照</h2>
+        {passport.totalStamps > 0 && (
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-black text-[#18202c] transition-transform active:scale-95 disabled:opacity-60"
+          >
+            {saving ? "產生中…" : "存成圖片"}
+          </button>
+        )}
         <button
           ref={closeRef}
           type="button"
@@ -654,6 +676,11 @@ export function SemesterPassport({ passport, courseId, skyline, onClose }: Semes
         </button>
       </div>
 
+      {saveError && (
+        <p role="alert" className="px-5 pb-2 text-sm font-bold text-[#ffb4a8]">
+          {saveError}
+        </p>
+      )}
       <div
         ref={pagerRef}
         onScroll={handleScroll}
