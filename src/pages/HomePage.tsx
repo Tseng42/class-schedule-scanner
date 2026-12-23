@@ -38,6 +38,8 @@ import { streakWeek, classStreak } from "../services/achievements/classStreak";
 import { recordAchievements, removeAttendance, setMood } from "../services/storage/scheduleRepository";
 import { buildMoodJournal, type MoodJournal } from "../services/mood/moodJournal";
 import { MoodJournalView } from "../components/MoodJournalView";
+import { SemesterMapView } from "../components/SemesterMapView";
+import { buildSemesterMap, type SemesterMap } from "../services/semesterMap/semesterMap";
 import { formatDateRange } from "../lib/formatDate";
 import { WeeklyReviewCard } from "../components/WeeklyReviewCard";
 import { DepartureBoard } from "../components/DepartureBoard";
@@ -141,6 +143,8 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
   const [openSkyline, setOpenSkyline] = useState<Skyline | null>(null);
   const [openStreak, setOpenStreak] = useState(false);
   const [openMoods, setOpenMoods] = useState<MoodJournal | null>(null);
+  /** `map` is null when there's no end date to walk to; the screen says so. */
+  const [openMap, setOpenMap] = useState<{ map: SemesterMap | null } | null>(null);
   const [openPassport, setOpenPassport] = useState<{ passport: Passport; skyline: Skyline | null } | null>(null);
   /** The city on the review's own slide, counted when the review opens. */
   const [reviewSkyline, setReviewSkyline] = useState<Skyline | null>(null);
@@ -246,7 +250,20 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
     window.history.pushState(null, "");
     expandFrom(expandSourceOf(event.currentTarget), () => setOpenMoods(journal));
   };
+  // 學期地圖, likewise.
+  const showMap = (event: { currentTarget: HTMLElement }) => {
+    const map = buildSemesterMap(schedule, settings, new Date());
+    window.history.pushState(null, "");
+    expandFrom(expandSourceOf(event.currentTarget), () => setOpenMap({ map }));
+  };
   const closeReview = () => window.history.back();
+
+  useEffect(() => {
+    if (!openMap) return;
+    const handlePopState = (event: PopStateEvent) => collapseBack(() => setOpenMap(null), event);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [openMap]);
 
   useEffect(() => {
     if (!openMoods) return;
@@ -688,6 +705,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
           {hasReview && <EntryCard title="學期回顧" description="這學期上了哪些課、去了幾堂" onOpen={showReview} />}
           {semester?.kind === "during" && (
             <>
+              <EntryCard title="學期地圖" description="每堂課走一格,看離期末還有多遠" onOpen={showMap} />
               <EntryCard title="我的城市" description="每堂有到的課,都會蓋起一層樓" onOpen={showSkyline} />
               <EntryCard title="我的護照" description="每堂有到的課,都會蓋一個章" onOpen={showPassport} />
               <EntryCard title="心情記錄" description="點名時選的心情,看每門課的變化" onOpen={showMoods} />
@@ -737,6 +755,7 @@ export function HomePage({ onNavigateUpload, onAddCourse }: HomePageProps) {
       {openStreak && (
         <StreakSheet streak={streak} week={streakWeek(schedule, settings, now)} onClose={() => setOpenStreak(false)} />
       )}
+      {openMap && <SemesterMapView map={openMap.map} onClose={() => window.history.back()} />}
       {openMoods && <MoodJournalView journal={openMoods} onClose={() => window.history.back()} />}
       {openSkyline && <SemesterSkyline skyline={openSkyline} onClose={() => window.history.back()} />}
       {openPassport && <SemesterPassport
